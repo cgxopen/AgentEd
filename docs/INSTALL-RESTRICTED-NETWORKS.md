@@ -1,197 +1,231 @@
 # Installing AgentEd in restricted and offline networks
 
-This page is for teams that bring software into a closed network after a security review: what AgentEd needs, where to get it, in what order to install it, what the installer writes, and what stays after. It describes **AgentEd 1.0.0** (`v1.0.0`, commit `881ea3a`).
+For teams that review software before it enters a closed network: what AgentEd needs, what reaches the network, what is written to the machine, and what stays after. This page describes **AgentEd 1.1.0** (`v1.1.0`, commit `16b8fbf`).
 
-**For 1.0.1** (`v1.0.1`, commit `93edabc`), what changed for this page since `v1.0.0`, each point read from `git diff v1.0.0 v1.0.1`:
+## The short answer
 
-- **No runtime dependency changed.** In `package-lock.json` only the version of AgentEd itself and the development tool Biome move, 2.6.2 to 2.6.4, with its platform packages; in `src-tauri/Cargo.lock` only the version of AgentEd moves.
-- **`src-tauri/tauri.conf.json` changes the version alone**, so the installer is built from the same configuration.
-- **Help opens its windows, new since 1.0.0** ([#701](https://github.com/cgxopen/AgentEd/issues/701)). From the code, `src-tauri/src/help_window.rs` and `src-tauri/src/macos_windows.rs`: on Windows and Linux a help window is a second process of the same executable, started with one fixed argument, `--agented-help=shortcuts` or `--agented-help=guide`; on macOS it is a new window of the running process. The help text is bundled in the application, so no file is read or written to show it; the help window is otherwise an AgentEd window like any other, with the same settings as the rest. READING, not measured: an application control policy that allows the AgentEd executable allows the help too, since it starts no other program.
-- **Measured on 1.0.1 itself**, by the owner on 2026-11-06: installed on Windows, upgraded from 1.0.0 with apt on Ubuntu, and opened on macOS 27; About read `Version 1.0.1`, `Build 93edabc` on all three. Nothing else on this page was measured again; every other measurement below is of 1.0.0.
+- **Installs with no network.** Windows 11 needs nothing brought in. Windows 10 needs the Microsoft WebView2 Runtime first (part 1).
+- **No administrator rights.** A per-user install; a standard user saw no UAC prompt at install or at uninstall.
+- **AgentEd opens no network connection.** No telemetry, no update check, no account.
+- **The Microsoft WebView2 Runtime under it does**: two Microsoft names on port 443, a `wpad` lookup, and a DNS lookup of a link when the pointer enters it (part 3). AgentEd has no setting for any of them. With both names blocked, AgentEd still opens.
+- **The installer is not digitally signed.** Checksums are published with each release (part 2).
+- **A silent uninstall leaves the settings and a few traces** (part 4).
 
-**For 1.0.2** (`v1.0.2`, commit `52c5b3b`), what changed for this page since `v1.0.1`, each point read from `git diff v1.0.1 v1.0.2`:
+## What was measured
 
-- **One runtime dependency changed: turndown, 7.2.4 to 7.2.5.** It is JavaScript shipped inside the application, listed in its third-party notices, so the update arrives in the installer and nothing is added beside it. The other moves in `package-lock.json` are development tools: Biome 2.6.4 to 2.6.6, Vite 8.3.5 to 8.3.6 and Vitest 5.0.5 to 5.1.0, with their packages. In `src-tauri/Cargo.lock` only the version of AgentEd moves.
-- **`src-tauri/tauri.conf.json` changes the version alone**, so the installer is built from the same configuration.
-- **No file under `src-tauri/src` changes**: the native part of 1.0.1, its help windows included, is the same.
-- **Measured on 1.0.2 itself**, by the owner on 2026-11-14: on Windows, with apt on Ubuntu, and on macOS 27 on an Apple M2; About read `Version 1.0.2`, `Build 52c5b3b` on all three. Nothing else on this page was measured again; every other measurement below is of 1.0.0.
+| | Windows 11 | Windows 10 |
+| --- | --- | --- |
+| System | Enterprise Evaluation, 26H2, build 26300.9457 | Enterprise LTSC, 10.0.19044 |
+| Account | **standard user** | local administrator |
+| WebView2 Runtime | **version 152.0.4191.66, in the system** | version 156.0.4314.58, brought in |
+| AgentEd | 1.1.0, the release installer | 1.0.0 for install, uninstall and firewall cases; 1.1.0, the CI build of the same commit, for the network |
+| Records | [#802](https://github.com/cgxopen/AgentEd/issues/802), [#803](https://github.com/cgxopen/AgentEd/issues/803) | [#693](https://github.com/cgxopen/AgentEd/issues/693), [#801](https://github.com/cgxopen/AgentEd/issues/801) |
 
-**How to read it.** Every statement about behaviour names where it was measured. The Windows measurements were made on 2026-11-04 in a VirtualBox 7.2.20 virtual machine running **Windows 10 Enterprise LTSC 10.0.19044**, installed with no network, as a user who is a local administrator, with the **WebView2 Runtime 156.0.4314.58**. The full records, with the scripts used, are on [issue #693](https://github.com/cgxopen/AgentEd/issues/693). Where something was read in source code rather than measured, or not measured at all, this page says so.
+Both were VirtualBox virtual machines installed with no network. On this page **(W11)** and **(W10)** say where a statement was measured, **(both)** on both. **READING** marks what was read in source or documentation and not measured. What was not tested is listed at the end.
 
-## 1. What AgentEd does on the network
+## 1. The WebView2 Runtime
 
-**AgentEd makes no network calls of its own**: no telemetry, no update check, no account, nothing sent anywhere. Every feature works with the machine offline ([REQUIREMENTS.md](../REQUIREMENTS.md), Q3). In the Windows measurements, `agented.exe` opened no outbound connection in any run whose connection audit covered it (rounds 2 to 4 of #693).
+AgentEd needs the Microsoft Edge WebView2 Runtime and does not bundle it.
 
-AgentEd draws its window with the web runtime the operating system provides, and that runtime has behaviour of its own, which AgentEd cannot turn off.
+- **Windows 11: present.** A fresh install that never had a network has it, per machine, under `C:\Program Files (x86)\Microsoft\EdgeWebView` (W11).
+- **Windows 10: may be missing**; it was missing on the machine measured (W10, 1.0.0). Check, and install it before AgentEd.
 
-### Windows: WebView2
-
-The runtime runs as `msedgewebview2.exe` processes started by AgentEd; Task Manager shows AgentEd as `agented.exe` and six **Microsoft Edge WebView2** processes. Measured with the Windows Filtering Platform audit (Security event 5156), one launch left untouched for 75 seconds:
-
-| network the machine has | what `msedgewebview2.exe` opened |
-| --- | --- |
-| **No network adapter** | **Nothing**: no outbound attempt, allowed or blocked, in one launch |
-| **An internal DNS resolver** | **UDP 53 to that resolver**, its own queries; **TCP 443** to Microsoft addresses; once **UDP 443** to a Microsoft address |
-| **A public DNS resolver** (here Google Public DNS, `8.8.8.8`) | **UDP 53 to that resolver**; **TCP 443 to the same provider** (`8.8.4.4` and its IPv6 address); **TCP 443** to Microsoft addresses |
-
-What a firewall team should know:
-
-- **The runtime sends its own DNS queries** to the resolver the system was given, rather than through the DNS client of Windows. Names blocked in the Windows DNS cache or by its client settings do not describe what the runtime resolves.
-- **With a public resolver it also opens HTTPS to that DNS provider.** READING, not measured: the runtime upgrades to DNS over HTTPS when the system resolver is a provider it knows. With an internal resolver it reached no public DNS provider.
-- **The runtime reaches two names: `config.edge.skype.com` and `edge.microsoft.com`, on TCP 443.** Found in a capture of its DNS queries, in one launch on an internal resolver: its TCP 443 connections in that launch went to answers of exactly those two names, and to nothing else. **Their addresses change from launch to launch** (for example `150.171.22.17`, `150.171.27.11`, `150.171.28.11`, and several IPv6 addresses in `2620:1ec::` and `2603:1063::`), behind Microsoft traffic-manager names. **Another launch, with no capture, also reached `52.123.244.15` on TCP 443 and once on UDP 443**; its name is not known, and it may be a third destination. **Write rules by process, protocol and port: TCP and UDP 443 from `msedgewebview2.exe`**, or by name for the two names found; not by a list of addresses.
-- **The runtime reads the Windows hosts file.** With both names pointed at an address that never answers, it asked neither of them on the wire and tried that address instead.
-- **Names Windows itself asks are not AgentEd.** In the same captures, `v10.events.data.microsoft.com` and `ctldl.windowsupdate.com` were asked by `svchost.exe`, joined to the process by source port; `msedge.b.tlu.dl.delivery.mp.microsoft.com` was asked too, by a process not joined, READING Edge Update. `msedgewebview2.exe` connected to none of their answers.
-- **The runtime does not reach its names at every launch.** READING, from one launch of each case: a launch some minutes after another that had reached the names made no attempt at all, and a launch right after one that could not reach them tried again. It appears to try until it succeeds, then not for a while; how long was not measured.
-- **The runtime also looks up the host name of a link** in the open document when the pointer enters it, and connects at mousedown, before any click (Q3, measured on an earlier build).
-- **AgentEd opens in about 1 to 2.5 seconds in the virtual machine, online and with no network adapter** (window visible after 1.0 to 2.5 s online and 1.9 s offline). This is a reading of one virtual machine, not a figure for physical hardware.
-- **Blocking the two names did not stop the launch, and did not visibly slow it.** With both names sent to an address that never answers, so that the attempts waited unanswered as behind a dropping firewall (a connection there timed out after 21 s), the window was visible after **2.6 s** on the first launch and **1.5 s** on the next, against 1.0 to 2.5 s on an open network. One launch of each: within the spread of the open launches, not a measured absence of delay.
-
-### Linux: WebKitGTK
-
-**It reached nothing**: on WebKitGTK 2.52.6 under Ubuntu 24.04.5, a launch left untouched, the pointer on a link and a mousedown on it made no lookup and no connection (Q3, #550).
-
-### macOS: WKWebView
-
-**It reached nothing at launch** or over a link, on macOS 27.0.1. The web view is a client of the Safe Browsing service of the system, which updates its list from Apple on its own schedule; in the measured runs it checked no address (Q3, #653). Parts of that are readings, and Q3 says which.
-
-## 2. What each platform needs, and how to check it
-
-### Windows: the WebView2 Evergreen Runtime
-
-AgentEd needs the **Microsoft Edge WebView2 Runtime**, which it does not bundle. Windows 11 includes it, according to the Microsoft [distribution documentation for WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution); not tested here. Windows 10 may not have it.
-
-**Check whether a machine has it.** The installer of AgentEd looks for the value `pv` in these keys, in this order, as read in the installer template (the order is not measured); a version means the runtime is present:
+**Check.** The AgentEd installer reads the value `pv` of these keys (READING, from the installer template); a version means the runtime is present:
 
 ```
 HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}
 HKCU\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}
 ```
 
-In PowerShell:
-
 ```powershell
 (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
 ```
 
-**Get it for an offline machine**: the **Evergreen Standalone Installer** from Microsoft, x64 for AgentEd 1.0.0, at <https://developer.microsoft.com/microsoft-edge/webview2/>. It is signed by Microsoft Corporation. Measured: run as `MicrosoftEdgeWebView2RuntimeInstallerX64.exe /silent /install` with no network, it exited with code 0 after 70 seconds and installed **156.0.4314.58**, per machine, under `C:\Program Files (x86)\Microsoft\EdgeWebView`, with Microsoft Edge Update beside it. It was run from an administrator PowerShell; a run as a standard user was not measured.
+**Install offline.** The Evergreen Standalone Installer, x64, signed by Microsoft, from <https://developer.microsoft.com/microsoft-edge/webview2/>. `MicrosoftEdgeWebView2RuntimeInstallerX64.exe /silent /install`, run as administrator with no network, exited 0 and installed per machine (W10).
 
-**Minimum version: not measured.** AgentEd 1.0.0 is built against the WebView2 SDK 1.0.3800.47, which corresponds to runtime 145. READING from the source of the libraries it uses: nothing AgentEd needs to open its window requires a runtime newer than the first WebView2 releases, and Microsoft does not document that an older runtime is refused. Use a current Evergreen runtime; version 156.0.4314.58 is the one measured.
+**Without the runtime and without network, the AgentEd installer stops**: exit code 2, nothing installed (W10, 1.0.0). Behind a firewall that drops the download it may wait instead; not measured.
 
-### Linux: the packages the deb declares
+**Minimum version: not measured.** Measured versions are 152.0.4191.66 and 156.0.4314.58. READING, from the Microsoft documentation: Export to PDF uses an interface introduced in WebView2 SDK 1.0.1020.30, so a runtime of build 1020 or later.
 
-Read from the release package with `dpkg-deb -I` (measured on the DEV server):
+## 2. Installing on Windows
 
+| | |
+| --- | --- |
+| Scope | current user, `%LOCALAPPDATA%\AgentEd` (both); READING: no per-machine option |
+| Rights | none beyond the user: installer and application ran as a standard user at medium integrity, no UAC prompt (W11) |
+| Interactive | exit 0 with no network; AgentEd opened offline (both) |
+| Silent | `AgentEd_1.1.0_x64-setup.exe /S`: exit 0 in about 3 s with no network; creates the desktop shortcut, does not start AgentEd (W11) |
+| Other switches | `/NS` no shortcuts, `/D=<folder>` install folder (READING) |
+
+**Verify the download.** Each asset has a `.sha256` file, and `SHA256SUMS.txt` lists all three:
+
+| asset | bytes | SHA-256 |
+| --- | --- | --- |
+| `AgentEd_1.1.0_x64-setup.exe` | 2811254 | `771941030b46bcb6aa8657fd8591fcffa051e7f19752eaa5e9457c0b4dcb5699` |
+| `AgentEd_1.1.0_amd64.deb` | 3595846 | `e4e083cd54593d055264f07bf7d705dce65acb1a87154a9fccaafd998c3f0b83` |
+| `AgentEd_1.1.0_aarch64.dmg` | 3629988 | `b1bfa5870ffb889fd6c4112358a1fd91ebd31ba33eaf1e699e7321fc1123f1cc` |
+
+```powershell
+Get-FileHash AgentEd_1.1.0_x64-setup.exe -Algorithm SHA256
 ```
-Depends: libc6 (>= 2.34), libwebkit2gtk-4.1-0, libgtk-3-0
-```
 
-Place these packages, and what they depend on, in your internal mirror; READING, not run here: `apt` then resolves them from it. The package runs no install scripts of its own: it holds only its files and their checksums. It installs `/usr/bin/agented`, `/usr/lib/AgentEd/THIRD-PARTY-NOTICES.txt`, `/usr/share/applications/AgentEd.desktop` (which declares `text/markdown`) and three icons under `/usr/share/icons/hicolor`.
+The checksums are not signed with a published key, and the Windows installer carries no Authenticode signature: a match shows the file is the one published, nothing more.
 
-### macOS: nothing to bring in
-
-The system web view is part of macOS. The build is for Apple Silicon and is not notarized; the [README](../README.md#macos-installation) gives the steps for the first launch.
-
-## 3. The order and the form of installation on Windows
-
-**First, the runtime.** Install the WebView2 Evergreen Runtime as above, then check the registry value.
-
-**Then AgentEd.** What happens if you do not:
-
-- **Without the runtime and without network, the AgentEd installer stops** and installs nothing. Measured: it tries to download the WebView2 bootstrapper from Microsoft, fails with `Error: Downloading WebView2 Failed - resolving hostname`, and shows `Installation Aborted` with **`Failed to install WebView2! The app can't run without it. Try restarting the installer.`** Exit code 2. Nothing of AgentEd is left on disk or in the registry.
-- **With the runtime present**, it installs with no network. Measured: exit code 0, and AgentEd opened offline.
-
-**Per user, no administrator rights expected.** The installer installs for the current user into `%LOCALAPPDATA%\AgentEd`. Every measured install ran from an elevated PowerShell, so no UAC prompt could appear, and none did; that says nothing about a standard user. READING from the installer template: it asks for user-level rights only, so a standard user should see no UAC prompt either; **not measured with a standard user**. A per-machine install is not offered in 1.0.0.
-
-**Silent install for distribution tools: `/S`.** Measured with no network: without the runtime, `AgentEd_1.0.0_x64-setup.exe /S` exited with **code 2 after 2.2 seconds** and installed nothing, since the lookup of the download fails at once. Behind a firewall that drops the download instead, the installer may wait; **not measured**. Check for the runtime first. With the runtime present, a silent install was not measured; the interactive install succeeded. READING from the template: in silent mode the desktop shortcut is always created, and `/NS` skips shortcuts; `/D=<folder>` chooses the folder.
-
-**What the installer writes**, measured, as a diff of the machine before and after:
+**What the installer writes** (both, as a difference of the machine before and after):
 
 | where | what |
 | --- | --- |
 | `%LOCALAPPDATA%\AgentEd\` | `agented.exe`, `THIRD-PARTY-NOTICES.txt`, `uninstall.exe` |
 | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\AgentEd.lnk` | Start menu shortcut |
-| `%USERPROFILE%\Desktop\AgentEd.lnk` | desktop shortcut, from a box ticked by default on the last page |
-| `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\AgentEd` | the entry in Apps and Features: name, version 1.0.0, publisher `agentedapp`, install location, uninstall command |
-| `HKCU\Software\agentedapp\AgentEd` | the install folder, and `Installer Language=1033` |
-| `HKCU\Software\Classes\.md` and `HKCU\Software\Classes\md` | the `.md` file association: **AgentEd opens Markdown files for that user** |
+| `%USERPROFILE%\Desktop\AgentEd.lnk` | desktop shortcut |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\AgentEd` | the uninstall entry |
+| `HKCU\Software\agentedapp\AgentEd` | the install folder |
+| `HKCU\Software\Classes\.md`, `HKCU\Software\Classes\md` | the `.md` association for that user |
 
-The last page also has **Run AgentEd** ticked by default; the first launch creates the settings folder below.
+Nothing under `Program Files`. Nothing of AgentEd in the `HKLM` keys read, the uninstall lists among them; the rest of `HKLM` was not read.
 
-## 4. Checking a download before installing
+## 3. What reaches the network
 
-Each release publishes a `.sha256` file beside every asset and a combined `SHA256SUMS.txt`. Compare the hash of your download with the published line:
+### AgentEd: nothing
 
-- Windows PowerShell: `Get-FileHash AgentEd_1.0.2_x64-setup.exe -Algorithm SHA256`
-- macOS: `shasum -a 256 AgentEd_1.0.2_aarch64.dmg`
-- Linux: `sha256sum AgentEd_1.0.2_amd64.deb`
+`agented.exe` opened **no connection**, to the network or to the machine itself, and asked no name. Measured with the Windows Filtering Platform audit, by process (both):
 
-Measured for 1.0.0: the Windows installer is 2756410 bytes with SHA-256 `5fe981d3467105134eb02f911da4d52e810eb01305cf8a15be4fef40434a27e2`; the deb is 3537674 bytes with `481a4800fc5d261c5d061345c2b3d00c8339ee2d4152321a37a980cc5c1a40c4`; both equal their lines in `SHA256SUMS.txt`. The checksums are not signed with a published key, and the Windows installer is not digitally signed: a matching checksum shows the file is the one published, not that it is safe.
+- a launch left untouched;
+- File, Export to PDF;
+- Check links in this folder and Show links, on a folder holding web addresses;
+- a link opened in a window of its own;
+- a launch with the two Microsoft names blocked (W11; connections only).
 
-## 5. What stays after
+The link checks read files only: no web address in the checked folder was looked up by any process, nor the link inside an exported PDF (both).
 
-### Settings, and what AgentEd writes on its own
+Not measured: a link to a file of another kind is handed to the application the system assigns, and what that application reaches is its own.
 
-AgentEd writes your documents only where you save them. Its settings (theme, palette, last folder, recent files, frequent emoji, the width of the files panel, whether the files panel was last opened or shut by hand, and the size of the window with whether it was maximized) live in the local storage of the web runtime.
+### The WebView2 Runtime, on Windows
 
-| platform | settings | how known |
+The runtime runs as `msedgewebview2.exe`, started by AgentEd. Its behaviour is its own. Measured on a network with a private DNS resolver (both):
+
+| what | when | how |
+| --- | --- | --- |
+| **`edge.microsoft.com`** | about a minute after launch; in some launches again later | TCP 443 |
+| **`config.edge.skype.com`** | within two seconds of launch, in some launches only | TCP 443; UDP 443 once in some |
+| **`wpad`**, proxy auto-discovery | at launch, about ten seconds in, about a minute in; also when About was open or a window was being shut (W10), and once when the pointer entered a link (W11) | the Windows DNS client, 10 to 14 times a launch; not seen on port 53 |
+| **the host of a link** in the open document | when the pointer enters it, before any click | its own DNS query; connects at mousedown ([REQUIREMENTS.md](../REQUIREMENTS.md), Q3) |
+
+For firewall rules:
+
+- **Rule by process and port, or by the two names; not by address.** The addresses changed from launch to launch (W10).
+- **Launches differ.** Every launch reached `edge.microsoft.com`, one made five minutes after another included; `config.edge.skype.com` was reached in some launches and not in others (W11). A launch a few minutes after another attempted nothing (W10, 1.0.0). A quiet launch does not show that a rule works.
+- **Blocking both names does not stop AgentEd.** With both sent to an address that never answers, AgentEd opened and worked; the runtime tried the blocked address twice, about a minute in (W11). No visible delay at launch (W10, 1.0.0). A real dropping firewall was not tested.
+- **DNS.** The runtime sends its own queries to the system resolver, apart from `wpad`; the Windows DNS cache does not describe what it resolves. It reads the hosts file. With a public resolver it also opened HTTPS to that DNS provider (W10); READING: DNS over HTTPS. With a private resolver it did not.
+- **No adapter, no attempt** (W10, 1.0.0).
+- **A second window adds no network process.** A link opened in a window of its own starts a second `agented.exe`, whose runtime joins the one running (both).
+- **Loopback.** The runtime connects to port 80 of `127.0.0.1` and `::1` at launch (both), and when a window opens, when About is open or a window is being shut (W10). READING: the page of AgentEd itself, addressed under a `.localhost` name. Nothing leaves the machine.
+- **On Windows 11 the system uses the same runtime.** `msedgewebview2.exe` of `SearchHost.exe` and Microsoft Edge reach `edge.microsoft.com` whether AgentEd runs or not. The processes of AgentEd carry `--webview-exe-name=agented.exe` in their command line.
+
+Not known: what the traffic to the two names carries.
+
+### Linux and macOS
+
+- **Linux, WebKitGTK 2.52.6, Ubuntu 24.04.5: nothing.** A launch, the pointer on a link and a mousedown made no lookup and no connection (Q3, #550).
+- **macOS 27.0.1, WKWebView: nothing** at launch or over a link. The web view is a client of the system Safe Browsing service, which updates from Apple on its own schedule; it checked no address in the measured runs (Q3, #653).
+
+Both were measured on an earlier build, not again on 1.1.0.
+
+## 4. What is written, and what stays
+
+**Documents are written only where the user saves them.** Two commands write outside a save, on request: Export to PDF writes one file at the chosen path, and Rename renames the open document in its folder ([SECURITY.md](../SECURITY.md)).
+
+**Settings** live in the local storage of the web runtime:
+
+| platform | where | basis |
 | --- | --- | --- |
 | Windows | `%LOCALAPPDATA%\com.agentedapp.editor\EBWebView\` | measured |
-| Linux | `~/.local/share/com.agentedapp.editor` and `~/.config/com.agentedapp.editor` | the README |
-| macOS | `~/Library/WebKit/com.agentedapp.editor/`, `~/Library/Caches/com.agentedapp.editor/`, and the file `window-background` in `~/Library/Application Support/com.agentedapp.editor/` | READING from the source, not measured |
-
-On Windows nothing is written under `%APPDATA%\com.agentedapp.editor` (measured).
+| Linux | `~/.local/share/com.agentedapp.editor`, `~/.config/com.agentedapp.editor` | the README |
+| macOS | `~/Library/WebKit/com.agentedapp.editor/`, `~/Library/Caches/com.agentedapp.editor/`, `~/Library/Application Support/com.agentedapp.editor/window-background` | READING |
 
 ### Uninstalling on Windows
 
-From **Apps and Features**, or `%LOCALAPPDATA%\AgentEd\uninstall.exe`; silent with `/S`. Measured with `/S`: exit code 0; the install folder, both shortcuts, the Apps and Features entry and the `md` file type were removed. **These stayed:**
+From **Installed apps** (Windows 11) or **Apps & features** (Windows 10), or `%LOCALAPPDATA%\AgentEd\uninstall.exe`, silent with `/S`. Exit code 0 and no UAC prompt as a standard user (W11). The install folder, the shortcuts, the uninstall entry and the `md` file type are removed (both).
 
-| left behind | why |
-| --- | --- |
-| `%LOCALAPPDATA%\com.agentedapp.editor\` | the settings; removed only when **Delete the application data** is ticked, and a silent uninstall never ticks it |
-| `HKCU\Software\agentedapp\AgentEd` | the install folder; removed only with that box ticked |
-| `HKCU\Software\Classes\.md`, with an empty value | the uninstaller restores the value saved at install, which was empty on a machine with no previous `.md` association |
-| `%LOCALAPPDATA%\Temp\~nsu1.tmp\Un.exe` | the copy of the uninstaller that ran from Temp |
+What stays depends on the box **Delete the application data**, which a silent uninstall never ticks:
 
-An interactive uninstall with the box ticked was not measured; READING from the template, it also removes the first two rows.
+| left behind | silent `/S` (both) | box ticked (W11) |
+| --- | --- | --- |
+| `%LOCALAPPDATA%\com.agentedapp.editor\`, the settings | stays | removed |
+| `HKCU\Software\agentedapp\AgentEd` | stays | removed |
+| `HKCU\Software\Classes\.md`, empty | stays | stays |
+| `%LOCALAPPDATA%\Temp\~nsu1.tmp\Un.exe` | stays | stays |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.md`, naming `agented.exe`: a record Windows Explorer keeps, not written by the installer | absent in that run | stays |
 
-**To remove what stays**, as the same user, after uninstalling:
+To remove them, as the same user:
 
 ```powershell
 Remove-Item "$env:LOCALAPPDATA\com.agentedapp.editor" -Recurse -Force
 Remove-Item "HKCU:\Software\agentedapp" -Recurse -Force
-# Only if nothing else uses .md: the key left with an empty value
-Remove-Item "HKCU:\Software\Classes\.md" -Recurse -Force
 Remove-Item "$env:LOCALAPPDATA\Temp\~nsu*.tmp" -Recurse -Force
+# Only if nothing else uses .md
+Remove-Item "HKCU:\Software\Classes\.md" -Recurse -Force
 ```
 
-The WebView2 Runtime is a separate product and stays installed; other applications may use it.
+The WebView2 Runtime is a separate product and stays.
 
 ### Uninstalling on Linux and macOS
 
-On Linux, `sudo apt remove agent-ed` leaves the two settings folders above (the README). On macOS, AgentEd has no uninstaller: deleting the app leaves the folders above; **not measured**.
+`sudo apt remove agent-ed` leaves the two settings folders. On macOS there is no uninstaller: deleting the app leaves the folders above (not measured).
 
-## 6. For a reviewer
+## 5. Linux and macOS: what to bring in
 
-| what | where |
+**Linux.** From the 1.1.0 package, with `dpkg-deb -I`:
+
+```
+Depends: libc6 (>= 2.34), libwebkit2gtk-4.1-0, libgtk-3-0
+```
+
+The package runs no install scripts. It installs `/usr/bin/agented`, `/usr/lib/AgentEd/THIRD-PARTY-NOTICES.txt`, `/usr/share/applications/AgentEd.desktop` and three icons under `/usr/share/icons/hicolor`. Installed on Ubuntu 24.04.5 LTS, a VirtualBox virtual machine, with `sudo apt install ./AgentEd_1.1.0_amd64.deb`, after `sudo apt remove agent-ed` of 1.0.2: About read `Version 1.1.0`, `Build 16b8fbf`.
+
+**macOS.** Nothing: the web view is part of the system. The build is for Apple Silicon and is not notarized; the [README](../README.md#macos-installation) has the first-launch steps. Opened on macOS 27 on an Apple M2: About read `Version 1.1.0`, `Build 16b8fbf`.
+
+## 6. Application control and review
+
+**Processes.** `agented.exe`, and the `msedgewebview2.exe` processes it starts. A second `agented.exe` is started by the first in two cases only:
+
+| case | argument | measured |
+| --- | --- | --- |
+| a Help window | `--agented-help=guide` or `--agented-help=shortcuts` | W11 |
+| a link opened in a window of its own | the path of the document | both |
+
+READING: AgentEd starts no other program itself. A file of another kind is handed to the application the system assigns it: `Ctrl`+click on a link to one, a click in the files panel, and Third-party notices in About.
+
+READING: on macOS both are windows of the running process. READING: a policy that allows the AgentEd executable allows these. **Policies that block programs in user profiles may block AgentEd**, which installs under `%LOCALAPPDATA%`; not tested.
+
+| for review | where |
 | --- | --- |
-| Third-party notices | `THIRD-PARTY-NOTICES.txt` beside the application (Windows: `%LOCALAPPDATA%\AgentEd\`; Linux: `/usr/lib/AgentEd/`), and **☰ → Help → About AgentEd → Third-party notices** |
+| Third-party notices | `THIRD-PARTY-NOTICES.txt` beside the application, and Help, About AgentEd |
 | Security policy | [SECURITY.md](../SECURITY.md) |
-| Content Security Policy | `app.security.csp` in [src-tauri/tauri.conf.json](../src-tauri/tauri.conf.json): scripts and styles from the application itself only, images from the application or from data inside the page, and connections only to the internal channel between the page and the application |
-| Tauri capabilities, what the page may ask of the system | [src-tauri/capabilities/](../src-tauri/capabilities/) |
-| Product requirements, Q3 network and Q5 supportability | [REQUIREMENTS.md](../REQUIREMENTS.md) |
-| Which commit a build comes from | **☰ → Help → About AgentEd** shows the version and the build commit, with **Copy** (Q5). Measured in the virtual machine: `Version 1.0.0`, `Build 881ea3a`. The CI artifact and the release are built from that commit |
+| Content Security Policy | `app.security.csp` in [src-tauri/tauri.conf.json](../src-tauri/tauri.conf.json) |
+| What the page may ask of the system | [src-tauri/capabilities/](../src-tauri/capabilities/) |
+| Network and supportability requirements | [REQUIREMENTS.md](../REQUIREMENTS.md), Q3 and Q5 |
+| The commit of a build | Help, About AgentEd: `Version 1.1.0`, `Build 16b8fbf` (both) |
 
-## Known limits
+## Not tested
 
-| limit | status |
-| --- | --- |
-| **The Windows installer is not digitally signed.** SmartScreen and code-signing policies treat it as from an unknown publisher; the [README](../README.md#windows-installation) gives the steps | measured: the PE security directory of `AgentEd_1.0.0_x64-setup.exe` is empty, no Authenticode signature |
-| **It installs per user, under `%LOCALAPPDATA%\AgentEd`**, the default of the Tauri installer; there is no per-machine option in 1.0.0 | measured |
-| **AppLocker or Windows Defender Application Control rules that block programs in user profiles may stop AgentEd, whatever the network** | READING, not measured |
-| **Windows 11** | not tested |
-| **A standard user, and the UAC prompt** | not tested; the measurements ran as a local administrator |
-| **A network behind a proxy** | not tested |
-| **Group policies for WebView2** | not tested |
-| **A launch with the runtime destinations dropped** | measured in one launch of each kind, with the hosts file standing in for a dropping firewall, see part 1; a real network firewall was not tested |
+- Windows 11 Home and Pro; physical hardware.
+- A network behind a proxy; a real firewall that drops; group policies for WebView2.
+- AppLocker and Windows Defender Application Control.
+- A runtime older than version 152.0.4191.66.
+- A launch with no WebView2 Runtime on the machine.
+- The install of the WebView2 Runtime as a standard user.
+- Windows 10 with 1.1.0, beyond what it reaches on the network.
+- What Linux and macOS reach on the network with 1.1.0.
 
-A per-machine install option would be a change to the installer, and its own issue.
+## Changes since 1.0.2
+
+Read from `git diff v1.0.2 v1.1.0`:
+
+- Bundled JavaScript: dompurify 3.4.17 to 3.4.18, gpt-tokenizer 4.1.0 to 4.1.2. No library added.
+- Native dependencies, patch and minor updates in `Cargo.lock`: anyhow, cookie, form_urlencoded, regex with regex-automata and regex-syntax, tokio 1.50.0 to 1.54.1, url. No crate added: `webview2-com`, `webkit2gtk` and `gtk` are now named in `Cargo.toml` at the versions Tauri already shipped.
+- New native code under `src-tauri/src`: `markdown_tree.rs` (the file tree of the files panel), `print_export.rs` (Export to PDF and Print), `rename_document.rs` (Rename), `document_window.rs` (a document in a window of its own).
+- New permissions for the page, in both capability files: `core:window:allow-set-size`, `core:window:allow-maximize`, `core:window:allow-center`, `core:webview:allow-print`.
+- `src-tauri/tauri.conf.json`: the version alone, so the installer is built from the same configuration.
+
+Earlier versions: 1.0.2 changed one bundled dependency and no native code; 1.0.1 added the Help windows ([#701](https://github.com/cgxopen/AgentEd/issues/701)).
