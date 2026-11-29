@@ -5,9 +5,9 @@
   </picture>
 </p>
 
-**A visual Markdown editor with YAML frontmatter editing and live token estimates.**
+**A visual Markdown editor for AI instructions and knowledge files, with YAML frontmatter, links between files, and live token estimates.**
 
-Create and refine notes, AI instructions, project context, and knowledge documents with visual editing. Open and save ordinary `.md` files in your own folders — no vault to set up, no account required. It works fully offline, and [a guide](docs/INSTALL-RESTRICTED-NETWORKS.md) covers installing it in closed or offline networks.
+Create and refine AI instructions, knowledge files, project context, and notes with visual editing. Open and save ordinary `.md` files in your own folders — no vault to set up, no account required. It works fully offline, and [a guide](docs/INSTALL-RESTRICTED-NETWORKS.md) covers installing it in closed or offline networks.
 
 <div align="center">
 
@@ -27,6 +27,12 @@ Create and refine notes, AI instructions, project context, and knowledge documen
 
 </div>
 
+<div align="center">
+
+**New in 1.1** — links between documents · a files panel for the whole folder · print and PDF export · rename · files left as they were · [release notes](https://github.com/cgxopen/AgentEd/releases/tag/v1.1.0)
+
+</div>
+
 <p align="center">
   <img src="docs/images/claude-md.gif" width="700" alt="AgentEd editing CLAUDE.md, with a sentence made bold from the floating toolbar and another typed while the token estimate updates; then a YAML value of SKILL.md changed in the Metadata panel; then AGENTS.md with its tasks ticked, a diagram inserted from the Insert menu and listed in the Files panel under assets, and the appearance menu open.">
 </p>
@@ -39,7 +45,8 @@ Create and refine notes, AI instructions, project context, and knowledge documen
 
 Markdown is a plain-text format for headings, lists, links, and more. You may have encountered it while working with AI assistants. AgentEd lets you edit these files visually, without memorising the formatting syntax.
 
-- **Edit AI instructions as documents.** Write and revise `CLAUDE.md`, `AGENTS.md`, and project notes with visual formatting, YAML frontmatter editing, and a live token estimate.
+- **Edit AI instructions as documents.** Write and revise `CLAUDE.md`, `AGENTS.md`, and skills with visual formatting, YAML frontmatter editing, and a live token estimate; start a new one from the Agent Instructions template.
+- **Work across linked files.** Follow a link to open another Markdown file, see which files link to the one you are reading, and check a whole folder for links that point nowhere (desktop).
 - **Keep local Markdown files.** Open and save ordinary `.md` files in folders you choose, without setting up a vault.
 - **Choose what to do with external changes.** If another program changes a file while it is open, AgentEd checks when you save and asks whether to reload, overwrite, or save elsewhere.
 - **Work offline.** No account, no telemetry, and no built-in cloud service. Every feature works offline, and AgentEd makes no network calls of its own. On Windows, the underlying web runtime makes some connections independently; [SECURITY.md](SECURITY.md) explains when.
@@ -96,7 +103,7 @@ AgentEd is free and open source. If it makes your work easier, [support its deve
 - **Multiple windows:** work with one document in each independent window; AgentEd opens at the size you left it.
 - **Spell check:** optional and off by default.
 
-## For AI instructions and everyday notes
+## For AI instructions, knowledge files, and everyday notes
 
 ### Edit AI instructions as documents
 
