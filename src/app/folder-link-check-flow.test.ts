@@ -464,6 +464,19 @@ describe('the four bounds, each with its sentence (#766)', () => {
   });
 });
 
+describe('the files are read in the order of the walk (#808)', () => {
+  it('the check reads the files, and draws their rows, in the order the tree gives, not by name', async () => {
+    disk.set(C, '# Gamma\n\n[lost](lost.md)\n');
+    drawTree(ROOT, ['c.md', 'a.md', 'b.md']);
+    await check();
+    expect(reads.filter((path) => [A, B, C].includes(path))).toEqual([C, A, B]);
+    expect(fileRows()).toEqual([
+      ['c.md', '1'],
+      ['a.md', '1'],
+    ]);
+  });
+});
+
 describe('what is not read is not checked, never broken (#766)', () => {
   it('row 7: a file that cannot be read is under Not checked, and nothing in it is called broken', async () => {
     disk.set(B, '[gone](gone.md)\n');
