@@ -1,0 +1,56 @@
+# Throwaway for #809, before the merge of its pull request: is Cmd+Shift+F,
+# bound in the editor keymap, reached on macOS, and does it show the bar at
+# the caret and nothing from the search field. The workflow of #615 reused:
+# builds the bundle as release.yml does, from the head of the pull request
+# plus this file and its script, and drives it with osascript. Never merged.
+name: measure-809
+
+on:
+  push:
+    branches: [measure/809-mac]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 10
+        with:
+          node-version: 24
+          cache: 'npm'
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable branch, 2026-10-01
+        timeout-minutes: 10
+        with:
+          toolchain: stable
+      - run: npm ci
+        timeout-minutes: 10
+      - name: Build as the release builds, through the tauri CLI tauri-action runs
+        timeout-minutes: 30
+        env:
+          AGENTED_BUILD_COMMIT: ${{ github.sha }}
+          APPLE_SIGNING_IDENTITY: '-'
+        run: npx tauri build
+      - name: Copy AgentEd.app out of the .dmg, as a user would
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          dmg=$(ls src-tauri/target/release/bundle/dmg/*.dmg)
+          mkdir -p "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/copy"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/dmg" "$dmg"
+          ditto "$RUNNER_TEMP/dmg/AgentEd.app" "$RUNNER_TEMP/copy/AgentEd.app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+      - name: Drive the chord
+        timeout-minutes: 8
+        run: bash .github/measure-809.sh "$RUNNER_TEMP/copy/AgentEd.app"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: measure-809-screens
+          path: measure-809/
