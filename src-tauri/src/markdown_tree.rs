@@ -10,9 +10,11 @@
 //! **Bounded three times, and the last two are said.** At most `MAX_DEPTH`
 //! folder levels below the root; and at most `MAX_FOLDERS` folders read or
 //! `MAX_TIME` spent, whichever comes first, breadth first so the shallow levels
-//! are read before the deep ones (owner decision of 2026-11-17 on #746).
-//! Reaching either of the last two is returned with the tree, and the panel
-//! draws a line saying so: R-C6 shows no silent cut (#172).
+//! are read before the deep ones (owner decision of 2026-11-17 on #746), and
+//! the folders and files of a level by name (`by_name`, #808), so the part of
+//! a large tree read before a bound is the same on every machine for names
+//! stored alike. Reaching either of the last two is returned with the tree,
+//! and the panel draws a line saying so: R-C6 shows no silent cut (#172).
 //!
 //! **And the `assets` folders, with what they hold** (#748, owner decision A of
 //! 2026-11-17): a folder named `assets`, in any case, is where image paste
@@ -200,9 +202,10 @@ struct Pending {
     in_assets: bool,
 }
 
-/// Walk `root` breadth first within `bounds`, listing each folder with `list`
-/// and reading the time spent from `elapsed`, both passed in so a test can
-/// stand a slow listing and its clock in for the disk.
+/// Walk `root` breadth first within `bounds`, the entries of each folder taken
+/// by name (`read_level`), listing each folder with `list` and reading the time
+/// spent from `elapsed`, both passed in so a test can stand a slow listing, a
+/// listing in another order and its clock in for the disk.
 ///
 /// The root that cannot be read is an error, which the panel answers as a
 /// folder that could not be read. A folder below it that cannot be read is
@@ -245,9 +248,11 @@ pub fn walk(
     })
 }
 
-/// Judge the entries of one folder: a markdown file is kept, and any file of an
-/// `assets` folder or a folder inside one; a folder is queued while the depth
-/// bound allows; everything else is passed over.
+/// Judge the entries of one folder, taken by name (`by_name`): a markdown file
+/// is kept, and any file of an `assets` folder or a folder inside one; a folder
+/// is queued while the depth bound allows; everything else is passed over. So
+/// the folders of a level are queued, and its files returned, in that order,
+/// whatever order the folder read gave them in.
 fn read_level(
     entries: Vec<Entry>,
     folder: &Pending,
@@ -255,8 +260,13 @@ fn read_level(
     files: &mut Vec<String>,
     queue: &mut VecDeque<Pending>,
 ) {
-    for entry in entries {
-        let lower = entry.name.to_lowercase();
+    let mut keyed: Vec<(String, Entry)> = entries
+        .into_iter()
+        .map(|entry| (entry.name.to_lowercase(), entry))
+        .collect();
+    // Bounded by the entries of one folder.
+    keyed.sort_unstable_by(by_name);
+    for (lower, entry) in keyed {
         // A dot file or a dot folder: left out and never descended (#721, and
         // the owner decision of 2026-11-17 on #746, on every platform).
         if entry.name.starts_with('.') || LEFT_OUT.contains(&lower.as_str()) {
@@ -282,6 +292,21 @@ fn read_level(
             _ => {}
         }
     }
+}
+
+/// The order of the walk (#808, owner decision of 2026-11-29): the name in
+/// lower case, compared by code points, and two names equal in lower case by
+/// the names themselves, so `Docs` before `docs`. Digits are characters like
+/// any other, `a10` before `a2`, and a letter with an accent sorts by its own
+/// code point, after `z`. `to_lowercase` follows the Unicode rules with no
+/// locale, so the order is the same on every machine for a name stored alike;
+/// a name is not normalized, so one stored decomposed on one system and
+/// composed on another can sort apart. It is not the order the panel draws,
+/// which sorts its rows by the locale (`sortTree` in `src/ui/sidebar-tree.ts`):
+/// it decides what is read first when a bound stops the walk, and the order of
+/// the files returned, which the check of links of a folder takes as it is.
+fn by_name((a_lower, a): &(String, Entry), (b_lower, b): &(String, Entry)) -> std::cmp::Ordering {
+    a_lower.cmp(b_lower).then_with(|| a.name.cmp(&b.name))
 }
 
 #[cfg(test)]
@@ -445,8 +470,8 @@ mod tests {
     #[test]
     fn an_assets_folder_counts_as_any_folder_against_the_bounds() {
         // The folder bound: the root and `a` are read; `assets`, queued after
-        // `a`, is not.
-        let f = Fixture::new(&["doc.md", "a/a.md", "assets/photo.png"]);
+        // `a` by name, is not, and the bound is said.
+        let f = Fixture::new(&["doc.md", "assets/photo.png", "a/a.md"]);
         let tree = disk(
             &f.0,
             Bounds {
@@ -455,8 +480,19 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(sorted(&tree), ["a/a.md", "doc.md"]);
+        assert_eq!(tree.files, ["doc.md", "a/a.md"]);
         assert!(tree.reached_bound);
+        // One folder more, and `assets` is read with what it holds.
+        let tree = disk(
+            &f.0,
+            Bounds {
+                folders: 3,
+                ..BOUNDS
+            },
+        )
+        .unwrap();
+        assert_eq!(tree.files, ["doc.md", "a/a.md", "assets/photo.png"]);
+        assert!(!tree.reached_bound);
     }
 
     #[test]
@@ -567,5 +603,160 @@ mod tests {
         let tree = slow(&f.0, BOUNDS, Duration::from_secs(5));
         assert_eq!(sorted(&tree), ["top.md"]);
         assert!(tree.reached_bound);
+    }
+
+    /// The entries of the folder at `path` below `root`, from `files` spelled
+    /// as `Fixture::new` spells them, in the order the files are given, or
+    /// reversed: the two orders a disk may give, without the disk (#808).
+    fn listing(files: &[&str], root: &Path, path: &Path, reversed: bool) -> Vec<Entry> {
+        let below: Vec<String> = path
+            .strip_prefix(root)
+            .unwrap()
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        let mut entries: Vec<Entry> = Vec::new();
+        for file in files {
+            let parts: Vec<&str> = file.split('/').filter(|p| !p.is_empty()).collect();
+            if parts.len() <= below.len() || parts[..below.len()] != below[..] {
+                continue;
+            }
+            let name = parts[below.len()];
+            let folder = parts.len() > below.len() + 1 || file.ends_with('/');
+            if !entries.iter().any(|e| e.name == name) {
+                entries.push(Entry {
+                    name: name.to_string(),
+                    kind: if folder { Kind::Folder } else { Kind::File },
+                });
+            }
+        }
+        if reversed {
+            entries.reverse();
+        }
+        entries
+    }
+
+    /// The walk over `listing`, each folder read taking `step` of a pretend
+    /// clock, as `slow` does.
+    fn in_memory(files: &[&str], bounds: Bounds, step: Duration, reversed: bool) -> MarkdownTree {
+        let root = Path::new("/r");
+        let clock = std::cell::Cell::new(Duration::ZERO);
+        let mut list = |path: &Path| {
+            clock.set(clock.get() + step);
+            Ok(listing(files, root, path, reversed))
+        };
+        walk(root, bounds, &mut list, &|| clock.get()).unwrap()
+    }
+
+    /// The walk over the listing in both its orders, checked to agree, files,
+    /// bound and count alike.
+    fn both_orders(files: &[&str], bounds: Bounds, step: Duration) -> MarkdownTree {
+        let given = in_memory(files, bounds, step, false);
+        let reversed = in_memory(files, bounds, step, true);
+        assert_eq!(given, reversed);
+        given
+    }
+
+    const LEVELS: [&str; 7] = [
+        "top.md",
+        "c/c.md",
+        "b/b.md",
+        "a/a.md",
+        "b/deep/b2.md",
+        "a/deep/a2.md",
+        "c/deep/c2.md",
+    ];
+
+    #[test]
+    fn the_folder_bound_cuts_the_same_tree_whatever_order_the_folder_read_gives() {
+        let tree = both_orders(
+            &LEVELS,
+            Bounds {
+                folders: 3,
+                ..BOUNDS
+            },
+            Duration::ZERO,
+        );
+        // The root, then `a` and `b` by name; `c` is not read.
+        assert_eq!(tree.files, ["top.md", "a/a.md", "b/b.md"]);
+        assert!(tree.reached_bound);
+    }
+
+    #[test]
+    fn the_time_bound_cuts_the_same_tree_whatever_order_the_folder_read_gives() {
+        // 0.7 s a folder against 2 s: the root, `a` and `b`, as above.
+        let tree = both_orders(&LEVELS, BOUNDS, Duration::from_millis(700));
+        assert_eq!(tree.files, ["top.md", "a/a.md", "b/b.md"]);
+        assert!(tree.reached_bound);
+    }
+
+    #[test]
+    fn the_files_are_returned_in_the_same_order_whatever_order_the_folder_read_gives() {
+        let tree = both_orders(
+            &[
+                "c.md",
+                "sub/z.md",
+                "a.md",
+                "sub/y.md",
+                "b.md",
+                "assets/2.png",
+                "assets/1.png",
+            ],
+            BOUNDS,
+            Duration::ZERO,
+        );
+        // A level at a time, each by name: the files of the root, then those of
+        // `assets` and of `sub`, read in that order.
+        assert_eq!(
+            tree.files,
+            [
+                "a.md",
+                "b.md",
+                "c.md",
+                "assets/1.png",
+                "assets/2.png",
+                "sub/y.md",
+                "sub/z.md"
+            ]
+        );
+        assert!(!tree.reached_bound);
+    }
+
+    #[test]
+    fn letter_case_does_not_order_names() {
+        let tree = both_orders(&["Zeta.md", "alpha.md", "Beta.md"], BOUNDS, Duration::ZERO);
+        assert_eq!(tree.files, ["alpha.md", "Beta.md", "Zeta.md"]);
+    }
+
+    #[test]
+    fn digits_are_characters_like_any_other() {
+        let tree = both_orders(&["a2.md", "a10.md", "a1.md"], BOUNDS, Duration::ZERO);
+        assert_eq!(tree.files, ["a1.md", "a10.md", "a2.md"]);
+    }
+
+    #[test]
+    fn a_letter_with_an_accent_sorts_by_its_code_point_and_names_are_not_normalized() {
+        let composed = "\u{e9}t\u{e9}.md";
+        let decomposed = "e\u{301}te\u{301}.md";
+        let tree = both_orders(&["zeta.md", composed, "f.md"], BOUNDS, Duration::ZERO);
+        // U+00E9 comes after every ASCII letter.
+        assert_eq!(tree.files, ["f.md", "zeta.md", composed]);
+        // The same name decomposed starts with `e`, so it sorts before `f`.
+        let tree = both_orders(&["zeta.md", decomposed, "f.md"], BOUNDS, Duration::ZERO);
+        assert_eq!(tree.files, [decomposed, "f.md", "zeta.md"]);
+    }
+
+    #[test]
+    fn two_names_equal_in_lower_case_are_ordered_by_the_names_themselves() {
+        let tree = both_orders(
+            &["docs/x.md", "Docs/y.md", "notes.md", "Notes.md"],
+            BOUNDS,
+            Duration::ZERO,
+        );
+        // `D` and `N` come before `d` and `n`.
+        assert_eq!(
+            tree.files,
+            ["Notes.md", "notes.md", "Docs/y.md", "docs/x.md"]
+        );
     }
 }
