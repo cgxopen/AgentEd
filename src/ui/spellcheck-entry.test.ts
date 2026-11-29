@@ -75,7 +75,7 @@ describe('the header no longer carries spell check (#360)', () => {
 });
 
 describe('Edit carries it, and says its state (#360)', () => {
-  it('sits last in Edit, after the eight entries it found there, in their order', () => {
+  it('sits last in Edit, after the nine entries before it, in their order', () => {
     const ids = [...element('menu-panel-edit').querySelectorAll('button')].map((b) => b.id);
     expect(ids).toEqual([
       'menu-find',
@@ -85,6 +85,8 @@ describe('Edit carries it, and says its state (#360)', () => {
       'menu-undo',
       'menu-redo',
       'menu-select-all',
+      // #809, after Select All.
+      'menu-format-toolbar',
       'menu-image-description',
       'menu-spellcheck',
     ]);

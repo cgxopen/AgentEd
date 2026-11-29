@@ -684,6 +684,16 @@ html:not([data-theme-applied]) body {
   font-family: "SF Mono", "Fira Code", "Consolas", monospace;
 }
 
+/* The On or Off of Spell check is a state, not a chord (R-C9), and since the
+ * chords are printed in the same column (#809) it is drawn apart from them:
+ * in the face of the names, in italic, still muted and at the right, where the
+ * chords are monospace. Owner decision of 2026-11-29 on the drawings, S1. */
+.menu-shortcut.menu-state {
+  font-family: inherit;
+  font-size: 13px;
+  font-style: italic;
+}
+
 /* The menu is an accordion (#294): five section headers - six while Table
  * and View both had one, five since #347 moved View onto a header control -
  * each with its panel directly below it in the markup, so the Tab order is

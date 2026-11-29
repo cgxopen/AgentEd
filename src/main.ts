@@ -46,6 +46,7 @@ import { type PredictablePasteStorage, requestPlainPaste } from './editor/paste'
 import { selectAllMenuCallbacks } from './editor/select-all-route';
 import { createEditor } from './editor/setup';
 import { tableShapeAvailability, tableShapeMenuCallbacks } from './editor/table-shape';
+import { formattingToolbarMenuCallbacks } from './editor/toolbar-request';
 import type { HelpId } from './help/ids';
 import { isTauri } from './platform/detect';
 import {
@@ -491,6 +492,7 @@ setupMenu(
     onFindPrevious: () => ctx.searchManager.findPrevious(),
     ...historyMenuCallbacks(editor),
     ...selectAllMenuCallbacks(editor),
+    ...formattingToolbarMenuCallbacks(editor),
     ...tableMenuCallbacks(editor),
     ...tableShapeMenuCallbacks(editor),
     ...imageDescription,
