@@ -28,7 +28,7 @@ Both were VirtualBox virtual machines installed with no network. On this page **
 AgentEd needs the Microsoft Edge WebView2 Runtime and does not bundle it.
 
 - **Windows 11: present.** A fresh install that never had a network has it, per machine, under `C:\Program Files (x86)\Microsoft\EdgeWebView` (W11).
-- **Windows 10: may be missing**; it was on the machine measured (W10, 1.0.0). Check, and install it before AgentEd.
+- **Windows 10: may be missing**; it was missing on the machine measured (W10, 1.0.0). Check, and install it before AgentEd.
 
 **Check.** The AgentEd installer reads the value `pv` of these keys (READING, from the installer template); a version means the runtime is present:
 
