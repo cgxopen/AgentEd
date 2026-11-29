@@ -253,7 +253,7 @@ Known limitations in this release:
 - **Spell check:** one language at a time. On Windows, it uses the first preferred language for which a dictionary is available, or falls back to the Windows display language. Changes to the preferred language list take effect after all AgentEd windows have been closed and the application restarted.
 - **Linux coverage:** testing was limited to Ubuntu 24.04 with GNOME on Wayland in a virtual machine with 3D acceleration off. Other distributions, desktop environments, X11, and configurations with 3D acceleration have not been tested. No `.rpm` package is published.
 - **Inserting metadata:** **Insert → Metadata** is not part of undo. Deleting every field in the panel removes the metadata block.
-- **`Ctrl+Alt` shortcuts on some keyboard layouts:** on Windows, with a layout where `AltGr` types accents, such as Romanian, some `Ctrl+Alt` shortcuts do not reach the editor: `Ctrl+Alt+2` and `Ctrl+Alt+0` type an accent instead. Other `Ctrl+Alt` shortcuts may behave the same on such layouts.
+- **`Ctrl+Alt` shortcuts on some keyboard layouts:** on Windows, with a layout where `AltGr` types accents, such as Romanian, some `Ctrl+Alt` shortcuts do not reach the editor: `Ctrl+Alt+2` and `Ctrl+Alt+0` type an accent instead. Other `Ctrl+Alt` shortcuts may behave the same on such layouts. The toolbar reaches the same commands when text is selected: the heading list for the heading levels and body text, and the Code block and Footnote buttons, which are also in the Insert menu.
 
 Further format behaviour and exceptions are documented in [REQUIREMENTS.md](REQUIREMENTS.md).
 
