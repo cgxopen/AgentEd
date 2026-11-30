@@ -40,7 +40,7 @@ import { placeLinks, withLinkPlace } from './link-place';
 import { linkTitleDelimiterAttribute } from './link-title';
 import { listItemEndExtension } from './list-item-end';
 import { listMarkerAttribute, listNumberingAttribute } from './list-marker';
-import { listSpacingAttribute } from './list-spacing';
+import { itemSpacingStamp, listSpacingAttribute } from './list-spacing';
 import { paragraphsOfALinkAlone } from './loose-item-link';
 import { mediaBlock } from './media-block';
 import { stampRawBlock } from './raw-block-stamp';
@@ -413,6 +413,8 @@ marked.use({
   renderer: {
     list(token) {
       const spacing = listSpacingAttribute(token.items);
+      // Where each blank line stood, for a list the split takes apart (#817).
+      const spaced = itemSpacingStamp(token.items, token.ordered);
       // The marker the file used, where it is not the one written unasked
       // (#431). Two adjacent lists of the same kind are one list without it.
       const marker = listMarkerAttribute(token.items, token.ordered);
@@ -424,7 +426,7 @@ marked.use({
         paragraphsOfALinkAlone(item);
         // Item text holding a raw `code` with markup inside, as a paragraph (#604).
         if (keepingRawHtml) codeElementItemText(item);
-        body += this.listitem(item);
+        body += spaced(item, this.listitem(item));
       }
       const tag = token.ordered ? 'ol' : 'ul';
       // `marked` writes `start` only when it is not 1, and the attribute order
