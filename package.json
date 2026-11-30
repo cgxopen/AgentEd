@@ -23,14 +23,14 @@
     "check:fix": "biome check --write src .github"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@tauri-apps/cli": "^2.12.1",
     "@types/dompurify": "^3.2.0",
-    "@vitest/ui": "^5.1.1",
+    "@vitest/ui": "^5.1.2",
     "commonmark-spec": "0.31.2",
     "happy-dom": "^21.0.4",
     "typescript": "~7.0.2",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vitest": "^5.0.3"
   },
   "dependencies": {
@@ -51,7 +51,7 @@
     "@tiptap/extension-underline": "^2.27",
     "@tiptap/pm": "^2.27",
     "@tiptap/starter-kit": "^2.27",
-    "dompurify": "3.4.18",
+    "dompurify": "3.5.0",
     "gpt-tokenizer": "^4.1.2",
     "marked": "^15",
     "turndown": "^7.2"
