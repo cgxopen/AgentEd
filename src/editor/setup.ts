@@ -20,6 +20,7 @@ import Underline from '@tiptap/extension-underline';
 import type { Schema, TagParseRule } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { AdjacentBlocks } from './adjacent-blocks';
+import { bulletBoxInputRule } from './bullet-box-input-rule';
 import { CentredBlocks } from './centred-blocks';
 import { ClipboardMarkdown } from './clipboard-text';
 import { CodeBlockCopy } from './code-block-copy';
@@ -770,6 +771,11 @@ const TaskItemHoldingABlock = TaskItem.extend({
   // Its Enter gives way in a code block, as the list item's does (#679).
   addKeyboardShortcuts() {
     return enterGivingWayInCode(this.parent?.() ?? {});
+  },
+  // A box alone in a bullet item makes a checklist at its level (#812); any
+  // other box falls through to the shipped rule, so ours stands first.
+  addInputRules() {
+    return [bulletBoxInputRule(this.type), ...(this.parent?.() ?? [])];
   },
 }).configure({ nested: true });
 
