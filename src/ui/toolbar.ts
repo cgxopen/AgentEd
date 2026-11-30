@@ -5,6 +5,7 @@ import { hasImageSelected } from '../editor/image-description';
 import { toggleCodeBlock } from '../editor/insert-code-block';
 import { canInsertFootnote, insertFootnote } from '../editor/insert-footnote';
 import { hasNodeSelection } from '../editor/node-selection';
+import { changesToolbarRequest, toolbarAskedAtCaret } from '../editor/toolbar-request';
 import { chordFor } from '../help/shortcuts';
 import { chordLabel } from './chord-label';
 import { editorRoom, withinRoom } from './editor-room';
@@ -314,9 +315,10 @@ const buttons: ToolbarEntry[] = [
     // it teaches the input rule at the same time.
     //
     // **This button is not the whole repair.** The floating toolbar hides
-    // itself whenever the selection is empty, so it cannot be reached from the
-    // caret the user starts a new block with — that route is the Edit menu and
-    // the shortcut, and without them this issue would still be open.
+    // itself at an empty selection unless it is asked for there (#809), so
+    // the caret a block is started from reaches it by Ctrl+Shift+F or Edit,
+    // Formatting toolbar; the other routes are Insert, Code Block and
+    // Ctrl+Shift+K.
     label: '```',
     title: titled('Code block'),
     // The button toggles, and says so by lighting up inside a fence (#279).
@@ -332,10 +334,10 @@ const buttons: ToolbarEntry[] = [
     // — the tooltips named no chord either. The list behind this is the route
     // that says the levels go further.
     //
-    // **It does not reach an empty caret, and that is unchanged rather than
-    // repaired here.** `positionToolbar` hides the toolbar whenever the
-    // selection is empty, so a heading is still started from `Ctrl+Alt+1` to
-    // `Ctrl+Alt+6` or from the menu. Recorded on the issue as a surface limit.
+    // **It reaches an empty caret when the bar is asked for there** (#809):
+    // Ctrl+Shift+F or Edit, Formatting toolbar, so a heading is started from
+    // an empty line without `Ctrl+Alt+1` to `Ctrl+Alt+6`, which a layout with
+    // AltGr does not deliver. No menu entry makes a heading.
     kind: 'levels',
     label: 'H',
     title: titledRun('Heading level', 'Heading level 1', 'Heading level 6'),
@@ -386,10 +388,11 @@ const buttons: ToolbarEntry[] = [
     // Making a footnote from the bar (#409). It is the twelfth entry, and the
     // image description below is drawn for an image alone.
     //
-    // **It does not reach an empty caret, and that is what the menu entry is
-    // for.** `positionToolbar` hides the bar whenever the selection is empty,
-    // measured at 0 px wide with the `hidden` class on a bare caret, so the
-    // route with nothing selected is Insert then Footnote, or `Ctrl+Alt+F`.
+    // **At an empty caret it is reached when the bar is asked for there**
+    // (#809). `positionToolbar` hides the bar at a bare caret, measured at
+    // 0 px wide with the `hidden` class, so the routes with nothing selected
+    // are Insert then Footnote, `Ctrl+Alt+F`, and the bar asked for with
+    // Ctrl+Shift+F or Edit, Formatting toolbar.
     // The same split `insert-blocks.ts` records for a checklist and a rule.
     //
     // `isActive` is `false` always: there is no state to light. Nothing on
@@ -530,7 +533,9 @@ function bindToolbarEvents(
 
     const { selection } = editor.state;
     const { from, to, empty } = selection;
-    if (empty || from === to) {
+    // A caret gets no bar unless it was asked for at that very caret (#809),
+    // which `toolbar-request.ts` holds, with its ways out.
+    if ((empty || from === to) && !toolbarAskedAtCaret(editor.state)) {
       toolbar.classList.add('hidden');
       return;
     }
@@ -679,6 +684,13 @@ function bindToolbarEvents(
   }
 
   editor.on('selectionUpdate', positionToolbar);
+  // A request asked or ended moves no selection, so it is read here (#809);
+  // so is a change a control of the bar makes at the caret it was asked at,
+  // a heading level, which moves the line and the label without moving it.
+  editor.on('transaction', ({ transaction }) => {
+    const atCaret = transaction.docChanged && toolbarAskedAtCaret(editor.state);
+    if (changesToolbarRequest(transaction) || atCaret) positionToolbar();
+  });
   editor.on('blur', () => {
     setTimeout(() => {
       if (!toolbar.matches(':hover')) {

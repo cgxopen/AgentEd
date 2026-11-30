@@ -40,7 +40,7 @@ Badges appear beside them when they apply: **Metadata** when the document has a 
 
 ## Formatting text
 
-Select some text and a small toolbar appears above it. Its buttons make the text bold, italic, underlined, struck through, or inline code, turn it into a link, or change the block into a heading, a list, a quote or a code block.
+Select some text and a small toolbar appears above it. Its buttons make the text bold, italic, underlined, struck through, or inline code, turn it into a link, or change the block into a heading, a list, a quote or a code block. With nothing selected, press **Ctrl+Shift+F** or choose **Edit → Formatting toolbar** to show it at the caret; it goes away when you press a key, move the caret or click elsewhere.
 
 The same can be done from the keyboard, for example **Ctrl+B** for bold and **Ctrl+I** for italic.
 

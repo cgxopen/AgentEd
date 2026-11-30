@@ -100,6 +100,7 @@ import { PredictablePaste } from './paste';
 import { createSearchExtension } from './search-extension';
 import { SoftBreak } from './soft-break-node';
 import { SpacerParagraphs } from './spacer-blocks';
+import { ToolbarRequest } from './toolbar-request';
 
 // ── The node that holds an HTML comment (#245) ──
 //
@@ -1037,6 +1038,8 @@ function buildExtensions(images: ImageInsertWiring | undefined): AnyExtension[] 
     FootnoteHover,
     LongRun,
     FootnoteShortcut,
+    // The floating toolbar asked for at the caret, Ctrl+Shift+F (#809).
+    ToolbarRequest,
     // Find & Replace highlights (R-C4). The wrapper in
     // src/editor/search-extension.ts owns the user-facing API; this
     // call only registers the underlying decoration plugin so matches

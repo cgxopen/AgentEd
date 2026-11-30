@@ -388,6 +388,7 @@ describe('the routes reach the one command (#409)', () => {
       onUndo: vi.fn(),
       onRedo: vi.fn(),
       onSelectAll: vi.fn(),
+      onFormattingToolbar: vi.fn(),
       onInsertTable: vi.fn(),
       onInsertMedia: vi.fn(),
       onInsertLink: vi.fn(),

@@ -41,6 +41,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { win: '`Ctrl+Shift+K`', action: 'Code block' },
   { win: '`Ctrl+Alt+1` … `Ctrl+Alt+6`', action: 'Heading level 1–6' },
   { win: '`Ctrl+Alt+0`', action: 'Body text' },
+  { win: '`Ctrl+Shift+F`', action: 'Show the formatting toolbar at the caret' },
   { win: '`Ctrl+Shift+S`', action: 'Strikethrough' },
   { win: '`Ctrl+Shift+B`', action: 'Blockquote' },
   { win: '`Ctrl+Shift+8`', action: 'Bullet list' },

@@ -1,6 +1,7 @@
 /**
- * #390 — the menu entries print no shortcut: where an entry has a chord, the
- * chord is its tooltip, and the menu is narrower for it.
+ * #390 — where an entry has a chord, the chord is its tooltip; and #809 — the
+ * chord is printed beside the name too, from that tooltip, which reverses the
+ * #390 rule that the entries print none.
  *
  * **Said first: a tooltip on screen and the width of the menu are not
  * observable in this harness.** happy-dom draws no tooltip and lays nothing
@@ -12,10 +13,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import shippedPage from '../../index.html?raw';
 import { FOOTNOTE_SHORTCUT } from '../editor/insert-footnote';
+import { TOOLBAR_SHORTCUT } from '../editor/toolbar-request';
 import stylesCss from '../styles.css?raw';
 import { shippedElement } from '../test-support/shipped-markup';
 import { stylesheetRules, valuesReaching } from '../test-support/stylesheet-rules';
-import { type MenuCallbacks, setupMenu } from './menu';
+import { applyChordLabels } from './chord-label';
+import { type MenuCallbacks, printMenuChords, setupMenu } from './menu';
 
 /**
  * Every entry with a chord that runs the command the entry runs, taken on the
@@ -59,6 +62,8 @@ const CHORDS: ReadonlyMap<string, string> = new Map([
   ['menu-undo', 'Ctrl+Z'],
   ['menu-redo', 'Ctrl+Y'],
   ['menu-select-all', 'Ctrl+A'],
+  // #809: read from the module that binds it, as the footnote below is.
+  ['menu-format-toolbar', TOOLBAR_SHORTCUT.chord],
   // #450: Insert, Link opens what Ctrl+K opens, from `keyboard.ts`.
   ['menu-insert-link', 'Ctrl+K'],
   ['menu-insert-code-block', 'Ctrl+Shift+K'],
@@ -85,20 +90,69 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('no entry prints a shortcut (#390)', () => {
-  it('has no muted text beside any entry but Spell check', () => {
-    const muted = [...document.querySelectorAll('#menu-dropdown .menu-panel .menu-shortcut')]
-      .filter((span) => span.parentElement?.id !== 'menu-spellcheck')
-      .map((span) => [span.parentElement?.id, span.textContent]);
-    expect(muted).toEqual([]);
+/** What each entry prints beside its name, as id and text, in page order. */
+function printed(): Array<[string, string]> {
+  return [...document.querySelectorAll('#menu-dropdown .menu-chord')].map((span) => [
+    span.parentElement?.id ?? '',
+    span.textContent ?? '',
+  ]);
+}
+
+describe('every entry with a chord prints it beside its name, from its tooltip (#809)', () => {
+  it('prints the fourteen chords, each equal to the tooltip, hidden from a screen reader', () => {
+    printMenuChords(document);
+    const entries = [
+      ...document.querySelectorAll<HTMLElement>('#menu-dropdown [aria-keyshortcuts]'),
+    ];
+    expect(entries.length).toBe(14);
+    expect(printed()).toEqual(entries.map((entry) => [entry.id, entry.title]));
+    for (const span of document.querySelectorAll('#menu-dropdown .menu-chord'))
+      expect(span.getAttribute('aria-hidden')).toBe('true');
+    // The fourteen are the entries of the census above, in page order.
+    expect(printed().map(([id]) => id)).toEqual([...CHORDS.keys()]);
   });
 
-  it('keeps the Spell check state in the class the shortcuts wore', () => {
+  it('prints the macOS spelling where the labels are respelled, the same text as the tooltip', () => {
+    applyChordLabels(document, true);
+    printMenuChords(document);
+    const entries = [
+      ...document.querySelectorAll<HTMLElement>('#menu-dropdown [aria-keyshortcuts]'),
+    ];
+    expect(printed()).toEqual(entries.map((entry) => [entry.id, entry.title]));
+    expect(Object.fromEntries(printed())).toMatchObject({
+      'menu-open': 'Cmd+O',
+      'menu-replace': 'Cmd+Option+F',
+      'menu-find-next': 'Fn+F3',
+      'menu-format-toolbar': 'Cmd+Shift+F',
+      'menu-insert-footnote': 'Cmd+Option+R',
+    });
+  });
+
+  it('prints nothing twice when the menu is set up again', () => {
+    printMenuChords(document);
+    printMenuChords(document);
+    expect(printed().length).toBe(14);
+  });
+
+  it('prints nothing beside an entry with no chord', () => {
+    printMenuChords(document);
+    for (const entry of shippedEntries().filter((e) => !e.hasAttribute('aria-keyshortcuts')))
+      expect(entry.querySelector('.menu-chord'), entry.id).toBeNull();
+  });
+
+  it('keeps the Spell check state muted at the right, drawn apart from the chords (S1)', () => {
     // A state and not a chord (R-C9), so it stays beside its entry, muted by
-    // the rule that muted the shortcuts (#360). What it reads, and that it
-    // turns over, is held in `spellcheck-entry.test.ts`.
-    const state = document.querySelector('#menu-spellcheck .menu-state');
-    expect(state?.classList.contains('menu-shortcut')).toBe(true);
+    // the rule that mutes the chords (#360); and since the chords stand in
+    // the same column it takes the face of the names, in italic, where they
+    // are monospace (owner decision of 2026-11-29, S1). What it reads, and
+    // that it turns over, is held in `spellcheck-entry.test.ts`.
+    const state = document.querySelector('#menu-spellcheck .menu-state') as HTMLElement;
+    expect(state.classList.contains('menu-shortcut')).toBe(true);
+    expect(valuesReaching(atEveryWidth, state, 'font-family').at(-1)).toBe('inherit');
+    expect(valuesReaching(atEveryWidth, state, 'font-style').at(-1)).toBe('italic');
+    printMenuChords(document);
+    const chord = document.querySelector('#menu-find .menu-chord') as HTMLElement;
+    expect(valuesReaching(atEveryWidth, chord, 'font-family').at(-1)).toContain('monospace');
   });
 });
 

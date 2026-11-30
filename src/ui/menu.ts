@@ -26,6 +26,8 @@ export interface MenuCallbacks {
   onUndo: () => void;
   onRedo: () => void;
   onSelectAll: () => void;
+  /** Edit, Formatting toolbar: the bar at the caret, as Ctrl+Shift+F (#809). */
+  onFormattingToolbar: () => void;
   onInsertTable: () => void;
   /** Insert, Image: the picker filtered to images (#450 renamed it from Media). */
   onInsertMedia: () => void;
@@ -148,6 +150,25 @@ function readSections(dropdown: HTMLElement): Section[] {
  */
 export type RecentFilesReading = () => readonly string[] | null;
 
+/**
+ * Print beside each entry the chord it carries (#809, owner decision of
+ * 2026-11-29, which reverses that of #390): the title of the entry, which is
+ * its tooltip and which `applyChordLabels` has already respelled on a Mac, so
+ * the printed chord and the tooltip are one text and one spelling. Hidden from
+ * a screen reader, which is told the chord by `aria-keyshortcuts`. Once only,
+ * so a second setup prints nothing twice.
+ */
+export function printMenuChords(root: ParentNode): void {
+  for (const entry of Array.from(root.querySelectorAll<HTMLElement>('[aria-keyshortcuts]'))) {
+    if (entry.querySelector('.menu-chord') !== null || !entry.title) continue;
+    const chord = document.createElement('span');
+    chord.className = 'menu-shortcut menu-chord';
+    chord.setAttribute('aria-hidden', 'true');
+    chord.textContent = entry.title;
+    entry.appendChild(chord);
+  }
+}
+
 export function setupMenu(
   callbacks: MenuCallbacks,
   readHistory: () => HistoryAvailability,
@@ -156,6 +177,7 @@ export function setupMenu(
 ): void {
   const toggle = required('menu-toggle');
   const dropdown = required('menu-dropdown');
+  printMenuChords(dropdown);
   const sections = readSections(dropdown);
   const undoEntry = required('menu-undo') as HTMLButtonElement;
   const redoEntry = required('menu-redo') as HTMLButtonElement;
@@ -321,6 +343,7 @@ export function setupMenu(
   bind('menu-undo', callbacks.onUndo);
   bind('menu-redo', callbacks.onRedo);
   bind('menu-select-all', callbacks.onSelectAll);
+  bind('menu-format-toolbar', callbacks.onFormattingToolbar);
   bind('menu-image-description', callbacks.onImageDescription);
   bind('menu-insert-table', callbacks.onInsertTable);
   bind('menu-insert-media', callbacks.onInsertMedia);
