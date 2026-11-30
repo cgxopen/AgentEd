@@ -698,27 +698,29 @@ turndown.addRule('listItemParagraph', {
 // A list whose items are not all task items cannot be held as one list — a
 // `taskList` takes `taskItem+` and nothing else — so `- [ ] a` followed by
 // `- b` is **two top-level lists** in the document model, and two adjacent
-// blocks are written a line apart. Reading that back, the blank line makes
-// the two runs one **loose** list, where `marked` sees no task marker at all:
-// measured, `- [ ] a`⏎`- b` saved as `- [ ] a`⏎⏎`- b` and then as `- a`⏎`- b`,
-// the checkbox gone on the second save and the file settling only on the
-// third. R-C2 carries fifteen recorded exceptions and every one of them
-// changes the file once and then holds still; this did not.
+// blocks are written a line apart. Until #160 that blank line was added to a
+// file that had none, and reading it back, the two runs were one **loose**
+// list where `marked` saw no task marker: measured there, `- [ ] a`⏎`- b` saved
+// as `- [ ] a`⏎⏎`- b` and then as `- a`⏎`- b`, the checkbox gone on the second
+// save. On `cb9a568` the checkbox is kept when that blank line is read (#817).
+// A blank line the file had there is still lost, because nothing carries it.
 //
-// **Written tightly, the pair is a fixed point.** The tight spelling is what
-// the file already said, and it reads back into exactly the two lists it was
-// written from — so the join is not a normalisation, it is the file's own
-// text.
+// **Written tightly, the pair is a fixed point.** The tight spelling reads back
+// into exactly the two lists it was written from, and a file that wrote the
+// pair tightly keeps its own text.
 //
 // ── Why the rule is different *kinds* rather than adjacency ──
 //
 // Two adjacent lists of the **same** kind would merge if they were written
 // tightly: two `<ul>` become one list, two `<ol>` lose the second one's start,
 // two task lists become one. Measured directly, on the DOM this rule is handed.
-// Different kinds cannot merge, because the marker itself separates them —
-// which is what makes this rule safe without depending on how #28 decides the
-// blank line between items. So the rule refuses exactly as reliably as it
-// joins, and a same-kind pair keeps the blank line it has today.
+// Different kinds come back as two lists, for one of two reasons. A numbered
+// list and any other, or a bullet list and a checklist with another marker,
+// are two lists to the next reader. **A bullet list and a checklist with the
+// same marker are one list to it**, and `splitMixedList` in `task-list.ts`
+// takes that list apart again, each run with its own spacing (#817). So for
+// that pair this rule rests on the split. A same-kind pair keeps the blank
+// line it has today.
 //
 // The **filter** is the narrowing, not the replacement: a list with no
 // different-kind list beside it never reaches this rule, and goes on being
@@ -733,8 +735,8 @@ function listKind(list: Element): 'ol' | 'task' | 'ul' {
 }
 
 /**
- * Whether `sibling` is a list that this one cannot be merged with on the way
- * back in — the whole of the safety argument, in one comparison.
+ * Whether `sibling` is a list of another kind, which comes back as a list of
+ * its own beside this one for one of the two reasons above.
  */
 function isDifferentKindOfList(list: Element, sibling: Element | null): boolean {
   if (sibling === null) return false;

@@ -66,6 +66,12 @@ const ENDS_WITH_BLANK_LINE = /\n[ \t]*\n$/;
 /** As much of a `marked` list item as the spelling is read from. */
 interface ListItemRaw {
   readonly raw?: string;
+  readonly task?: boolean;
+}
+
+/** Whether the file wrote a blank line at the end of this item. */
+function endsWithBlankLine(item: ListItemRaw): boolean {
+  return ENDS_WITH_BLANK_LINE.test(item.raw ?? '');
 }
 
 /**
@@ -75,7 +81,7 @@ interface ListItemRaw {
  */
 function isSpelledLoose(items: readonly ListItemRaw[]): boolean {
   if (items.length < 2) return false;
-  return items.slice(0, -1).some((item) => ENDS_WITH_BLANK_LINE.test(item.raw ?? ''));
+  return items.slice(0, -1).some(endsWithBlankLine);
 }
 
 /**
@@ -92,4 +98,35 @@ function isSpelledLoose(items: readonly ListItemRaw[]): boolean {
  */
 export function listSpacingAttribute(items: readonly ListItemRaw[]): string {
   return isSpelledLoose(items) ? ` ${LIST_SPACING_ATTRIBUTE}="true"` : '';
+}
+
+/**
+ * The stamp for the items of one list that mixes plain items and task items
+ * (#817), as a function over each item `marked` rendered.
+ *
+ * Such a list is split into one list per run of a kind (`splitMixedList` in
+ * `task-list.ts`), and the attribute above speaks for the whole list: it does
+ * not say which run the blank line stood in. Copied to every run, it would
+ * write blank lines between bullets that had none, for a list whose only blank
+ * line stands where the kind changes. So an item with a blank line below it
+ * carries the same attribute as far as the split, which reads it.
+ *
+ * **It stops there.** `markTaskLists` takes it off every item before the HTML
+ * is sanitized, split or not, so no item in the HTML the parser returns
+ * carries it. It is the name the list already uses, so it is taken out of HTML
+ * from outside by the same guard (`stamped-attributes.ts`), before either call
+ * of that pass, and a document cannot supply it.
+ *
+ * Any other list is rendered as it was.
+ */
+export function itemSpacingStamp(
+  items: readonly ListItemRaw[],
+  ordered: boolean,
+): (item: ListItemRaw, rendered: string) => string {
+  const mixed = !ordered && items.some((item) => item.task) && items.some((item) => !item.task);
+  if (!mixed) return (_item, rendered) => rendered;
+  return (item, rendered) =>
+    endsWithBlankLine(item)
+      ? rendered.replace(/^<li>/, `<li ${LIST_SPACING_ATTRIBUTE}="true">`)
+      : rendered;
 }

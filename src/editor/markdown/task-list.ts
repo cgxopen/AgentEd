@@ -1,4 +1,5 @@
 import { inertTemplate } from './inert-html';
+import { LIST_SPACING_ATTRIBUTE } from './list-spacing';
 
 /**
  * Which `<ul>` is a task list, said in the one spelling TipTap reads (#110).
@@ -86,6 +87,14 @@ function dropEmptyOpeningParagraph(item: Element): void {
  *
  * The item elements are **moved**, not cloned, so whatever they contain —
  * nested lists included — travels with them untouched.
+ *
+ * **Each run takes the spacing of its own items** (#817): it is loose when a
+ * blank line stood between two of them, which the item above that line carries
+ * as far as here (`itemSpacingStamp` in `list-spacing.ts`). A blank line where
+ * the kind changes stands inside no run and makes none loose, so a run of one
+ * item is never loose. Until #817 no run was, and the file lost the line at
+ * the first save with no edit. The marker of the list, and its place directly
+ * under the block above, are still not carried to a run (#819).
  */
 function splitMixedList(list: Element, items: readonly Element[]): void {
   // Every list reached here came from `querySelectorAll` on a container this
@@ -108,6 +117,8 @@ function splitMixedList(list: Element, items: readonly Element[]): void {
       if (itemIsTask) run.setAttribute('data-type', TASK_LIST_TYPE);
       parent.insertBefore(run, list);
       runIsTask = itemIsTask;
+    } else if (run.lastElementChild?.hasAttribute(LIST_SPACING_ATTRIBUTE)) {
+      run.setAttribute(LIST_SPACING_ATTRIBUTE, 'true');
     }
     run.appendChild(item);
   }
@@ -141,6 +152,13 @@ export function markTaskLists(html: string): string {
     } else {
       splitMixedList(list, items);
     }
+  }
+
+  // Read by the split and by nothing after it (#817), so it goes from every
+  // item, in a list that was not split too.
+  for (const item of template.content.querySelectorAll(`li[${LIST_SPACING_ATTRIBUTE}]`)) {
+    item.removeAttribute(LIST_SPACING_ATTRIBUTE);
+    changed = true;
   }
 
   return changed ? template.innerHTML : html;
