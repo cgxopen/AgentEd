@@ -137,6 +137,7 @@ const INLINE_ELEMENT_NUMBER =
 const TABLE_SPELLINGS = 'R-C2: five table spellings AgentEd cannot hold';
 const MARK_NESTING = 'R-C2: two overlapping marks have one nesting (#84)';
 const ORDERED_TASK_MARKER = 'R-C2: a task marker in an ordered list is written escaped';
+const CAPITAL_TICK = 'R-C2: a task ticked with a capital X is written with a lower case x';
 /** An item holding a table writes its blocks a blank line apart (#281). */
 const TASK_ITEM_WITH_A_TABLE = 'R-C2: an item holding a table writes its blocks a blank line apart';
 /** All three CommonMark title delimiters parse the same, so one is written (#230). */
@@ -389,6 +390,25 @@ const TABLE: ReadonlyArray<readonly [string, string, Expectation]> = [
   ['a task list nested under an ordered item', '1. a\n   - [ ] b', 'identical'],
   ['an ordered list nested inside a bullet item', '- a\n  1. b', 'identical'],
   ['a bullet list nested inside an ordered item', '1. a\n   - b', 'identical'],
+
+  // ── A task ticked with a capital X (#816) ──
+  //
+  // The document holds only whether an item is ticked, so the letter the file
+  // used is not kept. An ordered list gives the marker back as text, with a
+  // lower case x too.
+  ...['-', '*', '+'].map(
+    (marker) =>
+      [
+        `a task ticked with a capital X, marker ${marker}`,
+        `${marker} [X] a`,
+        { writes: `${marker} [x] a`, because: CAPITAL_TICK },
+      ] as const,
+  ),
+  [
+    'a marker ticked with a capital X in an ordered list',
+    '1. [X] a',
+    { writes: '1. \\[x\\] a', because: CAPITAL_TICK },
+  ],
 
   // ── A loose task list (#160, member 3a) ──
   //
