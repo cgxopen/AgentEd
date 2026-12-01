@@ -39,6 +39,17 @@ import { markerFor } from './markdown/list-marker';
  * one on each side it is loose if either is, since a list opens as loose for a
  * single blank line between its items.
  *
+ * ── The place of the list ──
+ *
+ * How the file spaced the list from the block above it is its `adjacent`
+ * value (#568, #590, #601). The part above the box keeps it, and the part
+ * under the box does not take it, since the block above that part is the new
+ * checklist (#819, owner decision of 2026-12-01). With the value copied, a
+ * list in a task item was saved with blank lines under the box, and where the
+ * markers let the two parts open as one list the next save took them out with
+ * no edit. A box in the first item leaves no part above it, and the value is
+ * dropped.
+ *
  * ── Why the paragraph stays in place ──
  *
  * Only what stands around it is replaced, so the caret maps through the steps
@@ -67,9 +78,11 @@ export function bulletBoxInputRule(type: NodeType): InputRule {
       );
       const first = $box.index(-2) === 0;
       const last = $box.index(-2) === list.childCount - 1;
-      // The items on each side stay in a list of their own, with its attributes.
-      const side = list.copy(Fragment.empty);
-      const parts = [...(first ? [] : [side]), checklist, ...(last ? [] : [side])];
+      // The items on each side stay in a list of their own, with its
+      // attributes; the place of the list is kept above the box alone.
+      const above = list.copy(Fragment.empty);
+      const below = list.type.create({ ...list.attrs, adjacent: false });
+      const parts = [...(first ? [] : [above]), checklist, ...(last ? [] : [below])];
       const index = $box.index(-3);
       if (!$box.node(-3).canReplace(index, index + 1, Fragment.from(parts))) return null;
 

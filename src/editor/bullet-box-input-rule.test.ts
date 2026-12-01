@@ -410,6 +410,94 @@ describe('a checklist written with another marker is left apart', () => {
   }
 });
 
+describe('the part under the box does not take the place of the list (#819)', () => {
+  rows([
+    {
+      name: 'one blank line above a list in a task item',
+      file: '- [ ] p\n\n  - a\n  - b',
+      keys: [{ end: 'a' }, ENTER, '[ ] x'],
+      got: 'task([ ] p bullet(a) task([ ] x) bullet(b))',
+      saved: '- [ ] p\n\n  - a\n  - [ ] x\n  - b',
+    },
+    {
+      name: 'two blank lines above it',
+      file: '- [ ] p\n\n\n  - a\n  - b',
+      keys: [{ end: 'a' }, ENTER, '[ ] x'],
+      got: 'task([ ] p bullet(a) task([ ] x) bullet(b))',
+      saved: '- [ ] p\n\n\n  - a\n  - [ ] x\n  - b',
+    },
+    {
+      name: 'the task item in a quote',
+      file: '> - [ ] p\n>\n>   - a\n>   - b',
+      keys: [{ end: 'a' }, ENTER, '[ ] x'],
+      got: 'quote(task([ ] p bullet(a) task([ ] x) bullet(b)))',
+      saved: '> - [ ] p\n>\n>   - a\n>   - [ ] x\n>   - b',
+    },
+    {
+      name: 'a mixed list, whose first run carries the place',
+      file: '- [ ] p\n\n  - a\n  - b\n  - [ ] c',
+      keys: [{ end: 'a' }, ENTER, '[ ] x'],
+      got: 'task([ ] p bullet(a) task([ ] x) bullet(b) task([ ] c))',
+      saved: '- [ ] p\n\n  - a\n  - [ ] x\n  - b\n  - [ ] c',
+    },
+    {
+      name: 'a list written with an asterisk',
+      file: '- [ ] p\n\n  * a\n  * b',
+      keys: [{ end: 'a' }, ENTER, '[ ] x'],
+      got: 'task([ ] p bullet*(a) task([ ] x) bullet*(b))',
+      saved: '- [ ] p\n\n  * a\n  - [ ] x\n  * b',
+    },
+    {
+      name: 'a box in the first item, where the place is dropped',
+      file: '- [ ] p\n\n  -\n  - b',
+      keys: [{ end: '' }, '[ ] x'],
+      got: 'task([ ] p task([ ] x) bullet(b))',
+      saved: '- [ ] p\n  - [ ] x\n  - b',
+    },
+    {
+      name: 'as before: a box in the last item, with no part under it',
+      file: '- [ ] p\n\n  - a',
+      keys: [{ end: 'a' }, ENTER, '[ ] x'],
+      got: 'task([ ] p bullet(a) task([ ] x))',
+      saved: '- [ ] p\n\n  - a\n  - [ ] x',
+    },
+  ]);
+
+  /** The place of each bullet list, from the top. */
+  const places = (e: EditorInstance) => {
+    const found: unknown[] = [];
+    e.editor.state.doc.descendants((node) => {
+      if (node.type.name === 'bulletList') found.push(node.attrs.adjacent);
+    });
+    return found;
+  };
+
+  // Outside a task item the saved text does not show the place of the part
+  // under the box, so it is read in the document.
+  it.each([
+    ['directly under a paragraph', 'Text:\n- a\n- b', true],
+    ['two blank lines under a paragraph', 'Text\n\n\n- a\n- b', 2],
+    ['one blank line under the text of a task item', '- [ ] p\n\n  - a\n  - b', 1],
+  ])('the part above the box alone keeps it: %s', (_name, file, place) => {
+    const e = open(file);
+    expect(places(e)).toEqual([place]);
+    play(e, [{ end: 'a' }, ENTER, '[ ] x']);
+    expect(places(e)).toEqual([place, false]);
+  });
+
+  it.each([
+    ['one Backspace', (e: EditorInstance) => press(e, 'Backspace'), '[ ] '],
+    ['one undo', (e: EditorInstance) => e.editor.commands.undo(), ''],
+  ])('%s gives the list back with its place', (_name, takeBack, text) => {
+    const e = open('- [ ] p\n\n  - a\n  -\n  - b');
+    play(e, [{ end: '' }, '[ ] ']);
+    expect(shape(e)).toBe('task([ ] p bullet(a) task([ ] ) bullet(b))');
+    takeBack(e);
+    expect(shape(e)).toBe(`task([ ] p bullet(a, ${text}, b))`);
+    expect(places(e)).toEqual([1]);
+  });
+});
+
 describe('taking the rule back', () => {
   /** The text before the caret in its textblock, and the text after it. */
   const caret = (e: EditorInstance) => {
