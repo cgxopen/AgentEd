@@ -12,7 +12,8 @@
  * through an IME, WebView2 and WebKit are not reached here.
  *
  * Each row reads the document, the saved markdown, what that markdown opens
- * as, and whether a save with no edit writes the same bytes.
+ * as, and whether a save with no edit writes the same bytes. The rows of #816,
+ * a box ticked with a capital X, read the caret too.
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
@@ -37,7 +38,11 @@ function open(markdown = ''): EditorInstance {
 }
 
 /** Keys that are not characters: the rest of a step is typed as it stands. */
-type Step = string | { key: 'Enter' | 'Tab' | 'Backspace' | 'Ctrl+Shift+8' } | { end: string };
+type Step =
+  | string
+  | { key: 'Enter' | 'Tab' | 'Backspace' | 'Ctrl+Shift+8' }
+  | { end: string }
+  | { start: string };
 
 const ENTER: Step = { key: 'Enter' };
 
@@ -67,11 +72,21 @@ function caretAtEndOf(e: EditorInstance, text: string): void {
   caretAt(e, at);
 }
 
+/** The text before the caret in its textblock, and the text after it. */
+function caret(e: EditorInstance): [string, string] {
+  const { $from } = e.editor.state.selection;
+  const text = $from.parent.textContent;
+  return [text.slice(0, $from.parentOffset), text.slice($from.parentOffset)];
+}
+
 function play(e: EditorInstance, steps: readonly Step[]): void {
   for (const step of steps) {
     if (typeof step !== 'string') {
       if ('end' in step) caretAtEndOf(e, step.end);
-      else press(e, step.key);
+      else if ('start' in step) {
+        caretAtEndOf(e, step.start);
+        caretAt(e, e.editor.state.selection.$from.start());
+      } else press(e, step.key);
       continue;
     }
     for (const character of step) {
@@ -121,14 +136,17 @@ interface Row {
   readonly keys: readonly Step[];
   readonly got: string;
   readonly saved: string;
+  /** The text on each side of the caret, where the row reads it. */
+  readonly caret?: readonly [before: string, after: string];
 }
 
 /** Play the row, then hold its file: it opens as what was got, and holds still. */
-function check({ file, keys, got, saved }: Row): void {
+function check({ file, keys, got, saved, caret: at }: Row): void {
   const e = open(file);
   play(e, keys);
   e.editor.state.doc.check();
   expect(shape(e)).toBe(got);
+  if (at) expect(caret(e)).toEqual(at);
   const written = e.getMarkdown();
   expect(written).toBe(saved);
 
@@ -499,13 +517,6 @@ describe('the part under the box does not take the place of the list (#819)', ()
 });
 
 describe('taking the rule back', () => {
-  /** The text before the caret in its textblock, and the text after it. */
-  const caret = (e: EditorInstance) => {
-    const { $from } = e.editor.state.selection;
-    const text = $from.parent.textContent;
-    return [text.slice(0, $from.parentOffset), text.slice($from.parentOffset)];
-  };
-
   const CASES: ReadonlyArray<
     readonly [name: string, file: string, keys: readonly Step[], ruled: string, back: string]
   > = [
@@ -579,5 +590,140 @@ describe('taking the rule back', () => {
     expect(shape(e)).toBe('bullet(one, , three)');
     expect(caret(e)).toEqual(['', '']);
     expect(e.editor.state.selection.$from.index(-2)).toBe(1);
+  });
+});
+
+describe('a box ticked with a capital X is ticked, as with a lower case x (#816)', () => {
+  for (const x of ['X', 'x']) {
+    rows(
+      ['', '- ', '* ', '+ '].map((marker) => ({
+        name: marker === '' ? 'alone' : `after ${marker.trim()}`,
+        keys: [`${marker}[${x}] a`],
+        got: 'task([x] a)',
+        saved: '- [x] a',
+        caret: ['a', ''] as const,
+      })),
+      `[${x}], `,
+    );
+  }
+
+  rows([
+    {
+      name: 'the only item, which holds text',
+      file: '- one',
+      keys: [{ start: 'one' }, '[X] '],
+      got: 'bullet(task([x] one))',
+      saved: '- - [x] one',
+      caret: ['', 'one'],
+    },
+    {
+      name: 'the second item, which holds text',
+      file: '- one\n- two',
+      keys: [{ start: 'two' }, '[X] '],
+      got: 'bullet(one, task([x] two))',
+      saved: '- one\n- - [x] two',
+      caret: ['', 'two'],
+    },
+    {
+      name: 'the middle item of three, which holds text',
+      file: '- one\n- two\n- three',
+      keys: [{ start: 'two' }, '[X] '],
+      got: 'bullet(one, task([x] two), three)',
+      saved: '- one\n- - [x] two\n- three',
+      caret: ['', 'two'],
+    },
+    {
+      name: 'an empty item made by Enter',
+      keys: ['- one', ENTER, '[X] two'],
+      got: 'bullet(one) task([x] two)',
+      saved: '- one\n- [x] two',
+      caret: ['two', ''],
+    },
+    {
+      name: 'between two task runs of a list written with an asterisk, left apart',
+      file: '* [ ] one\n* mid\n* [ ] three',
+      keys: [{ end: 'mid' }, ENTER, '[X] new'],
+      got: 'task*([ ] one) bullet*(mid) task([x] new) task*([ ] three)',
+      saved: '* [ ] one\n* mid\n- [x] new\n\n* [ ] three',
+      caret: ['new', ''],
+    },
+    {
+      name: 'between two task runs of a list written with a plus sign, left apart',
+      file: '+ [ ] one\n+ mid\n+ [ ] three',
+      keys: [{ end: 'mid' }, ENTER, '[X] new'],
+      got: 'task+([ ] one) bullet+(mid) task([x] new) task+([ ] three)',
+      saved: '+ [ ] one\n+ mid\n- [x] new\n\n+ [ ] three',
+      caret: ['new', ''],
+    },
+    {
+      name: 'between two task runs of a list written with a hyphen, joined below',
+      file: '- [ ] one\n- mid\n- [ ] three',
+      keys: [{ end: 'mid' }, ENTER, '[X] new'],
+      got: 'task([ ] one) bullet(mid) task([x] new, [ ] three)',
+      saved: '- [ ] one\n- mid\n- [x] new\n- [ ] three',
+      caret: ['new', ''],
+    },
+    {
+      name: 'between two plain items of a list written with an asterisk',
+      file: '* one\n* three',
+      keys: [{ end: 'one' }, ENTER, '[X] new'],
+      got: 'bullet*(one) task([x] new) bullet*(three)',
+      saved: '* one\n- [x] new\n* three',
+      caret: ['new', ''],
+    },
+    {
+      name: 'the line after a checklist written with a hyphen, joined above',
+      keys: ['[ ] one', ENTER, ENTER, '- [X] two'],
+      got: 'task([ ] one, [x] two)',
+      saved: '- [ ] one\n- [x] two',
+      caret: ['two', ''],
+    },
+    {
+      name: 'in a quote',
+      keys: ['> [X] a'],
+      got: 'quote(task([x] a))',
+      saved: '> - [x] a',
+      caret: ['a', ''],
+    },
+    {
+      name: 'in a numbered list, as the lower case x there',
+      keys: ['1. [X] a'],
+      got: 'numbered(task([x] a))',
+      saved: '1. - [x] a',
+      caret: ['a', ''],
+    },
+  ]);
+
+  it.each([
+    ['alone', '[X] ', '[X] '],
+    ['after a hyphen', '- [X] ', 'bullet([X] )'],
+  ])('%s, one Backspace gives back the capital as typed', (_name, keys, back) => {
+    const e = open();
+    play(e, [keys]);
+    expect(shape(e)).toBe('task([x] )');
+    press(e, 'Backspace');
+    e.editor.state.doc.check();
+    expect(shape(e)).toBe(back);
+    expect(caret(e)).toEqual(['[X] ', '']);
+  });
+
+  it.each([
+    ['alone', '[X] ', ''],
+    ['after a hyphen', '- [X] ', 'bullet()'],
+  ])('%s, one undo takes the typed box back', (_name, keys, back) => {
+    const e = open();
+    play(e, [keys]);
+    expect(shape(e)).toBe('task([x] )');
+    e.editor.commands.undo();
+    expect(shape(e)).toBe(back);
+    expect(caret(e)).toEqual(['', '']);
+  });
+
+  // What such a file is saved as is held by four rows in `roundtrip.test.ts`.
+  it.each([
+    ['in a bullet list it opens ticked', '- [X] a', 'task([x] a)'],
+    ['in a numbered list it opens as text, in lower case', '1. [X] a', 'numbered([x] a)'],
+  ])('a file that holds the capital: %s', (_name, file, opened) => {
+    expect(shape(open(file))).toBe(opened);
   });
 });

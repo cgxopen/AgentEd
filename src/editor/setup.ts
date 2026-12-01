@@ -20,7 +20,7 @@ import Underline from '@tiptap/extension-underline';
 import type { Schema, TagParseRule } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { AdjacentBlocks } from './adjacent-blocks';
-import { bulletBoxInputRule } from './bullet-box-input-rule';
+import { boxInputRule, bulletBoxInputRule } from './bullet-box-input-rule';
 import { CentredBlocks } from './centred-blocks';
 import { ClipboardMarkdown } from './clipboard-text';
 import { CodeBlockCopy } from './code-block-copy';
@@ -772,10 +772,12 @@ const TaskItemHoldingABlock = TaskItem.extend({
   addKeyboardShortcuts() {
     return enterGivingWayInCode(this.parent?.() ?? {});
   },
-  // A box alone in a bullet item makes a checklist at its level (#812); any
-  // other box falls through to the shipped rule, so ours stands first.
+  // A box alone in a bullet item makes a checklist at its level (#812), so that
+  // rule stands first. Any other box falls through to the shipped rule, and one
+  // ticked with a capital X to ours after it (#816).
   addInputRules() {
-    return [bulletBoxInputRule(this.type), ...(this.parent?.() ?? [])];
+    const { type } = this;
+    return [bulletBoxInputRule(type), ...(this.parent?.() ?? []), boxInputRule(type)];
   },
 }).configure({ nested: true });
 
