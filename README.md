@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
-    <img src="docs/images/banner-light.png" alt="AgentEd — Your visual Markdown editor">
+    <img src="docs/images/banner-light.png" alt="AgentEd — Your visual Markdown editor for AI instructions and knowledge files">
   </picture>
 </p>
 
