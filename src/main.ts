@@ -365,6 +365,7 @@ const folderLinks = createFolderLinkReport({
   // The section of the links of the open document, held at the foot (#797).
   section: document.getElementById('sidebar-links-section'),
   followLink: (link) => followLink(link.href, false),
+  lastCheck: () => linksReport.last(),
 });
 ctx.sidebar.setOnMarkdownTree?.((drawn) => folderLinks.attach(drawn));
 

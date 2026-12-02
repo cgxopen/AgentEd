@@ -104,6 +104,8 @@ let shownRoot: string;
 let jumped: string[];
 /** Each row of Links to followed, to wait for. */
 let followed: Array<Promise<void>>;
+/** The panel has not read its folder yet: an open or a save draws no tree (#828). */
+let panelLate: boolean;
 
 function drawTree(root = shownRoot, files = shownFiles): void {
   shownRoot = root;
@@ -124,6 +126,7 @@ beforeEach(() => {
   jumped = [];
   followed = [];
   readGate = null;
+  panelLate = false;
   unreadable = new Set();
   showConfirmDialog.mockReset();
   vi.mocked(parseDocument).mockClear();
@@ -171,7 +174,9 @@ beforeEach(() => {
     getMarkdown: instance.getMarkdown,
     setMarkdown: instance.setMarkdown,
     // An open redraws the panel on the folder it shows, as the application does.
-    refreshSidebar: async () => drawTree(),
+    refreshSidebar: async () => {
+      if (!panelLate) drawTree();
+    },
     setFilename: () => {},
     updateCloseEnabled: () => {},
     checkLinks: run,
@@ -192,6 +197,7 @@ beforeEach(() => {
       jumped.push(instance.editor.state.doc.textBetween(from, to));
     },
     section: document.getElementById('sidebar-links-section'),
+    lastCheck: () => linksReport.last(),
     followLink: (link) => {
       followed.push(
         followRelativeLink(
@@ -607,5 +613,61 @@ describe('Show links, by hand (#797)', () => {
     expect(
       document.querySelector('.sidebar-tree-children:not(.collapsed) .sidebar-file-entry'),
     ).toBe(before);
+  });
+});
+
+describe('Links to when the check answered before the panel drew its folder (#828)', () => {
+  it('route A: the document opened while the panel was still reading its folder: Links to at the press', async () => {
+    panelLate = true;
+    await open(A);
+    expect(slot()).toBeNull();
+    drawTree();
+    await showLinks();
+    expect(headings()[0]).toBe(`${LINKS_TO_HEADING} · 1`);
+    expect(lists().to).toEqual(['b.md']);
+    await folder.settled();
+  });
+
+  it('route B: hidden, edited, saved, shown again: Links to at the press, with the link of the save', async () => {
+    await open(A);
+    sidebar.toggle();
+    expect(sidebar.isVisible()).toBe(false);
+    panelLate = true;
+    writeLink('gamma ', 'c.md');
+    await actions.handleSave();
+    await Promise.all(runs);
+    sidebar.toggle();
+    drawTree();
+    await showLinks();
+    expect(headings()[0]).toBe(`${LINKS_TO_HEADING} · 2`);
+    expect(lists().to).toEqual(['b.md', 'c.md']);
+    await folder.settled();
+  });
+
+  it('route C: hidden, edited, shown again, then saved: Links to at the press, as before', async () => {
+    await open(A);
+    sidebar.toggle();
+    writeLink('gamma ', 'c.md');
+    sidebar.toggle();
+    drawTree();
+    await actions.handleSave();
+    await Promise.all(runs);
+    await showLinks();
+    expect(lists().to).toEqual(['b.md', 'c.md']);
+    await folder.settled();
+  });
+
+  it('route D: after route A, another file and then this one again from the tree: Links to, as before', async () => {
+    panelLate = true;
+    await open(A);
+    drawTree();
+    panelLate = false;
+    await actions.openFilePath(B, sidebar.listedRoot() ?? undefined);
+    await Promise.all(runs);
+    await actions.openFilePath(A, sidebar.listedRoot() ?? undefined);
+    await Promise.all(runs);
+    await showLinks();
+    expect(lists().to).toEqual(['b.md']);
+    await folder.settled();
   });
 });

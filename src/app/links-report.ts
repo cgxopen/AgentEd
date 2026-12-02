@@ -32,9 +32,22 @@ export interface LinksReportDeps {
   readonly onChecked?: (documentPath: string | null, result: LinkCheckResult) => void;
 }
 
+/** An answer of the check, with the path it was asked for. */
+export interface CheckedDocument {
+  readonly path: string | null;
+  readonly result: LinkCheckResult;
+}
+
 export interface LinksReport {
   /** Check the document now on screen. Resolves when its answer is drawn, or dropped. */
   run: () => Promise<void>;
+  /**
+   * The last answer drawn, the one the badge shows, or null before the first.
+   * Kept here, whatever the files panel does: the section of #797 reads it at
+   * each draw, so a panel shown or drawn after the check still lists the
+   * links (#828), and the panel itself holds nothing while hidden (#184).
+   */
+  last: () => CheckedDocument | null;
   /** Put the caret on `link`, found again in the document as it stands. */
   jump: (link: DocumentLink) => void;
 }
@@ -43,6 +56,7 @@ export const LINK_GONE_MESSAGE = 'This link is no longer in the document.';
 
 export function createLinksReport(deps: LinksReportDeps): LinksReport {
   let generation = 0;
+  let last: CheckedDocument | null = null;
 
   async function run(): Promise<void> {
     generation += 1;
@@ -52,6 +66,7 @@ export function createLinksReport(deps: LinksReportDeps): LinksReport {
     const path = deps.documentPath();
     const result = await checkLinks(path, links, io);
     if (mine !== generation) return;
+    last = { path, result };
     deps.refreshBadge(result.broken.length);
     deps.popover.show(result);
     deps.onChecked?.(path, result);
@@ -77,7 +92,7 @@ export function createLinksReport(deps: LinksReportDeps): LinksReport {
       .run();
   }
 
-  return { run, jump };
+  return { run, jump, last: () => last };
 }
 
 /** After the next frame: a document is drawn before its links are checked. */

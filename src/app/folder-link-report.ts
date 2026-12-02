@@ -24,6 +24,7 @@ import {
   type OpenDocument,
 } from './folder-link-check';
 import type { DocumentLink, LinkCheckResult } from './link-check';
+import type { CheckedDocument } from './links-report';
 
 /**
  * The check of the folder of the files panel and its report, over the life of
@@ -58,12 +59,18 @@ export interface FolderLinkReportDeps {
    */
   readonly section?: HTMLElement | null;
   readonly followLink?: (link: DocumentLink) => void;
+  /**
+   * The last answer of the check of #729, which Links to is read from at each
+   * draw. Kept by the check rather than here, so an answer that landed while
+   * the panel was hidden or still reading its folder is not lost (#828).
+   */
+  readonly lastCheck?: () => CheckedDocument | null;
 }
 
 export interface FolderLinkReport {
   /** What the panel drew last, or null when it drew no markdown tree or hid. */
   attach: (drawn: DrawnMarkdownTree | null) => void;
-  /** The check of #729 answered for the open file. */
+  /** The check of #729 answered for the open file: its row, and the section drawn again. */
   openFileChecked: (path: string | null, result: LinkCheckResult) => void;
   /** The open file was renamed. */
   renamed: (from: string, to: string) => void;
@@ -86,11 +93,6 @@ export function createFolderLinkReport(deps: FolderLinkReportDeps): FolderLinkRe
   let renamedSince = false;
   /** The section of #797 is shown: by its line alone, never remembered. */
   let sectionShown = false;
-  /**
-   * The last answer of #729 for the open file, kept with or without a read, so
-   * Links to is drawn at the press. Dropped when the panel hides (#184).
-   */
-  let openResult: { readonly path: string; readonly result: LinkCheckResult } | null = null;
   /** Counts the checks started, so a check stopped and left behind draws nothing. */
   let generation = 0;
 
@@ -153,12 +155,13 @@ export function createFolderLinkReport(deps: FolderLinkReportDeps): FolderLinkRe
       return;
     }
     const root = drawn.root;
+    const checked = deps.lastCheck?.() ?? null;
     host.replaceChildren(
       ...drawLinksSection(
         {
           root: root.path,
           documentPath: open.path,
-          open: openResult && samePath(openResult.path, open.path) ? openResult.result : null,
+          open: checked?.path && samePath(checked.path, open.path) ? checked.result : null,
           read: report,
           running: running ? { read: running.read, total: running.total } : null,
           renamed: renamedSince,
@@ -317,14 +320,11 @@ export function createFolderLinkReport(deps: FolderLinkReportDeps): FolderLinkRe
       reset();
       sectionShown = false;
     }
-    // A hidden panel holds nothing (#184), the answer of the open file included.
-    if (next === null) openResult = null;
     drawn = next;
     draw();
   }
 
   function openFileChecked(path: string | null, result: LinkCheckResult): void {
-    if (path !== null && drawn !== null) openResult = { path, result };
     if (report === null) {
       if (sectionShown) drawSectionOf();
       return;
