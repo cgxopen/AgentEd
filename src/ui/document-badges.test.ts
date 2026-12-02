@@ -6,8 +6,8 @@
  * passing them against a copy. `statusbar.test.ts` reads the page the
  * same way and for the same reason.
  *
- * The routes — a document opened, a metadata block emptied in the panel
- * — live in `src/app/document-badges-flow.test.ts`. What is here is the
+ * The routes — a document opened, a document replaced — live in
+ * `src/app/document-badges-flow.test.ts`. What is here is the
  * badge itself: what it says, what withdrawing it means, and what the
  * overflow menu does with it.
  */
@@ -22,8 +22,6 @@ import {
   documentReferencesImage,
   IMAGES_BADGE_LABEL,
   IMAGES_BADGE_TOOLTIP,
-  METADATA_BADGE_LABEL,
-  METADATA_BADGE_TOOLTIP,
   setupDocumentBadges,
   type WalkableNode,
 } from './document-badges';
@@ -100,9 +98,9 @@ beforeEach(() => {
 });
 
 describe('what the shipped page declares', () => {
-  it('ships the three badges withdrawn, so a plain document shows none', () => {
+  it('ships the two badges withdrawn, so a plain document shows none', () => {
     mountShippedRow();
-    for (const id of ['badge-metadata', 'badge-images', 'badge-links']) {
+    for (const id of ['badge-images', 'badge-links']) {
       const badge = el(id);
       expect(badge.style.display).toBe('none');
       expect(badge.getAttribute('aria-hidden')).toBe('true');
@@ -110,85 +108,39 @@ describe('what the shipped page declares', () => {
     }
   });
 
-  it('puts «Metadata» before «Images» before «Links», all after the counts', () => {
+  it('puts «Images» before «Links», both after the counts', () => {
     mountShippedRow();
     const order = Array.from(
       document.querySelectorAll<HTMLElement>('#header-indicators .indicator'),
     ).map((node) => node.id);
-    expect(order.indexOf('badge-metadata')).toBeLessThan(order.indexOf('badge-images'));
-    // They were the last two before the context indicator until #401, and
-    // «Links» follows them since #729, so the row still runs from the counts
-    // to the document and then to the files it names.
-    expect(order.indexOf('token-number')).toBeLessThan(order.indexOf('badge-metadata'));
+    // «Links» follows «Images» since #729, so the row still runs from the
+    // counts to the document and then to the files it names.
+    expect(order.indexOf('token-number')).toBeLessThan(order.indexOf('badge-images'));
     expect(order.at(-2)).toBe('badge-images');
     expect(order.at(-1)).toBe('badge-links');
   });
 
-  it('gives the three badges the same breakpoint', () => {
+  it('gives the two badges the same breakpoint', () => {
     mountShippedRow();
-    for (const id of ['badge-metadata', 'badge-images', 'badge-links']) {
+    for (const id of ['badge-images', 'badge-links']) {
       expect(el(id).classList.contains('indicator-collapse-600')).toBe(true);
     }
   });
 
-  it('makes «Metadata» hover-only and «Images» clickable', () => {
+  it('makes every document badge a button, and ships no «Metadata» badge (#831)', () => {
     mountShippedRow();
-    // R-C12 gives a click to «Images» alone. A `span` cannot be tabbed to
-    // or activated by keyboard, which is the statement that it is not a
-    // control — the same shape the token count uses.
-    expect(el('badge-metadata').tagName).toBe('SPAN');
-    expect(el('badge-images').tagName).toBe('BUTTON');
+    // Owner decision of 2026-12-02: a metadata block has no badge, the row
+    // Metadata (YAML) above the text says it, and every badge left opens a
+    // list. Read from the shipped row, so a badge added back fails here.
+    const shipped = Array.from(
+      document.querySelectorAll<HTMLElement>('#header-indicators .document-badge'),
+    );
+    expect(shipped.map((b) => b.id)).toEqual(['badge-images', 'badge-links']);
+    for (const badge of shipped) expect(badge.tagName, badge.id).toBe('BUTTON');
+    expect(document.getElementById('badge-metadata')).toBeNull();
     expect(el('badge-images').getAttribute('aria-controls')).toBe('assets-popover');
-    expect(el('badge-links').tagName).toBe('BUTTON');
+    expect(el('badge-images').getAttribute('aria-controls')).toBe('assets-popover');
     expect(el('badge-links').getAttribute('aria-controls')).toBe('links-popover');
-  });
-});
-
-describe('«Metadata» (R-C12)', () => {
-  // Criterion 5 of the issue: pinned on literal bytes rather than on a
-  // value this module also produces. An assertion built from the same
-  // constant the code reads would pass for any wording at all (#173).
-  it('says exactly what R-C12 gives as the example wording', () => {
-    const rendered = badges();
-    rendered.refreshMetadata('title: x');
-
-    expect(el('badge-metadata').textContent).toBe('Metadata');
-    expect(el('badge-metadata').title).toBe(
-      'This document starts with a metadata block (YAML frontmatter)',
-    );
-    // The constants and the bytes above must not drift apart.
-    expect(METADATA_BADGE_LABEL).toBe('Metadata');
-    expect(METADATA_BADGE_TOOLTIP).toBe(
-      'This document starts with a metadata block (YAML frontmatter)',
-    );
-  });
-
-  it('avoids the jargon R-C12 names', () => {
-    const rendered = badges();
-    rendered.refreshMetadata('title: x');
-    // "Metadata", not "Frontmatter" — the label is what a user reads at a
-    // glance. The tooltip is allowed the technical word in parentheses,
-    // and R-C12's own example puts it there.
-    expect(el('badge-metadata').textContent).not.toMatch(/frontmatter/i);
-  });
-
-  it('withdraws completely when the document carries no metadata block', () => {
-    const rendered = badges();
-    rendered.refreshMetadata('title: x');
-    expect(isFullyWithdrawn(el('badge-metadata'))).toBe(false);
-
-    rendered.refreshMetadata(null);
-    expect(isFullyWithdrawn(el('badge-metadata'))).toBe(true);
-  });
-
-  it('treats an empty metadata block as a block, because the document has one', () => {
-    const rendered = badges();
-    // `null` is "no block"; `''` cannot arise from the panel, which maps
-    // an emptied textarea to `null`, but the split of a file that opens
-    // with `---`⏎`---` can produce it. A document that carries the
-    // delimiters carries a block.
-    rendered.refreshMetadata('');
-    expect(el('badge-metadata').textContent).toBe(METADATA_BADGE_LABEL);
   });
 });
 
@@ -325,14 +277,14 @@ describe('the walk returns at the first image', () => {
 describe('the overflow menu (#130)', () => {
   it('does not offer a withdrawn badge, at any width', () => {
     const rendered = badges('# T\n\nJust words.\n');
-    rendered.refreshMetadata(null);
     rendered.refreshImages();
+    rendered.refreshLinks(0);
 
     // The breakpoint has taken both out of the bar, which is the one
     // state in which the menu would otherwise offer them. The withdrawal
     // statement alone has to be enough to refuse them anyway — that is
     // #130, and below 600px this menu is the only route there is.
-    for (const id of ['badge-metadata', 'badge-images']) {
+    for (const id of ['badge-images', 'badge-links']) {
       setTakenOutOfTheBar(el(id), true);
       expect(isOfferedInOverflow(el(id))).toBe(false);
     }
@@ -340,16 +292,16 @@ describe('the overflow menu (#130)', () => {
 
   it('offers a live badge that the breakpoint took out of the bar', () => {
     const rendered = badges('# T\n\n![a](assets/x.png)\n');
-    rendered.refreshMetadata('title: x');
     rendered.refreshImages();
+    rendered.refreshLinks(1);
 
     // Neither badge has withdrawn itself now, so the only fact left is
     // the layout one — which is what the menu exists for. Without this
     // half the previous test would pass against a badge the menu never
     // offers under any circumstances.
-    expect(el('badge-metadata').getAttribute('aria-hidden')).toBe(null);
     expect(el('badge-images').getAttribute('aria-hidden')).toBe(null);
-    for (const id of ['badge-metadata', 'badge-images']) {
+    expect(el('badge-links').getAttribute('aria-hidden')).toBe(null);
+    for (const id of ['badge-images', 'badge-links']) {
       setTakenOutOfTheBar(el(id), true);
       expect(isOfferedInOverflow(el(id))).toBe(true);
       // And while the bar still holds it, the menu leaves it alone.
@@ -360,17 +312,17 @@ describe('the overflow menu (#130)', () => {
 
   it('leaves nothing for the menu to clone once a badge withdraws', () => {
     const rendered = badges('# T\n\n![a](assets/x.png)\n');
-    rendered.refreshMetadata('title: x');
     rendered.refreshImages();
+    rendered.refreshLinks(1);
 
     // The document is replaced by one that warrants neither.
     instance?.setMarkdown('# T\n\nJust words.\n');
-    rendered.refreshMetadata(null);
     rendered.refreshImages();
+    rendered.refreshLinks(0);
 
     // The label and the tooltip are what the menu copies; if either
     // survived, the menu would offer a stale word and a dead click.
-    for (const id of ['badge-metadata', 'badge-images']) {
+    for (const id of ['badge-images', 'badge-links']) {
       expect(isFullyWithdrawn(el(id))).toBe(true);
     }
   });

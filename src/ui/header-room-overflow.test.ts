@@ -113,12 +113,12 @@ describe('what keeps its fixed width, and is not on the rule (#413, owner decisi
   it('the search button, the tokens unit and the two badges keep their breakpoints', () => {
     expect(element('indicator-search').className).toMatch(/indicator-collapse-800/);
     expect(element('token-unit').className).toMatch(/indicator-collapse-600/);
-    expect(element('badge-metadata').className).toMatch(/indicator-collapse-600/);
     expect(element('badge-images').className).toMatch(/indicator-collapse-600/);
+    expect(element('badge-links').className).toMatch(/indicator-collapse-600/);
   });
 
   it('and none of them carries the room class the counts are hidden by', () => {
-    for (const id of ['indicator-search', 'token-unit', 'badge-metadata', 'badge-images']) {
+    for (const id of ['indicator-search', 'token-unit', 'badge-images', 'badge-links']) {
       expect(element(id).className, id).not.toMatch(NO_ROOM_CLASS);
     }
   });
@@ -138,7 +138,7 @@ describe('what keeps its fixed width, and is not on the rule (#413, owner decisi
   });
 
   it('the #366 rule that moves the badges below 901 px is untouched', () => {
-    const badgeRule = rules.filter((r) => r.selector.includes('#badge-metadata'));
+    const badgeRule = rules.filter((r) => r.selector.includes('#badge-images'));
     expect(badgeRule.length).toBe(1);
     expect(badgeRule[0].conditions[0]).toMatch(/max-width:\s*900px/);
   });

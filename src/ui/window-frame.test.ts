@@ -119,7 +119,6 @@ describe('the drag region is on every passive part of the bar and on no control 
       '#header-indicators',
       '#count-readout',
       '#token-number',
-      '#badge-metadata',
     ]) {
       expect(element(selector).hasAttribute(DRAG_REGION), selector).toBe(true);
     }
@@ -148,8 +147,8 @@ describe('the narrow band keeps the document name (#366)', () => {
     expect(hiddenBelow(element('.window-brand-mark'), 700)).toBe(false);
   });
 
-  it('moves the three badges into the list below 901 px on the fused bar only', () => {
-    const badges = ['#badge-metadata', '#badge-images'];
+  it('moves the badges into the list below 901 px on the fused bar only', () => {
+    const badges = ['#badge-images', '#badge-links'];
     for (const badge of badges) expect(hiddenBelow(element(badge), 900), badge).toBe(false);
 
     drawWindowFrame(controls());

@@ -51,7 +51,6 @@ const PASSIVE_IDS = [
   'token-unit',
   'word-count',
   'char-count',
-  'badge-metadata',
 ] as const;
 
 const CAPTION = [

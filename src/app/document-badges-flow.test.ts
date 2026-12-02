@@ -5,14 +5,14 @@
  * **Driven from markdown in, through the ordinary open path.** The
  * editor is real, the state is real, and `openFilePath` is the same
  * function the sidebar, the file association and File → Open all call —
- * so what is asserted is that opening a document with a metadata block
- * lights the badge, not that a function called with `'title: x'` lights
- * it. A test that set `state.frontmatter` directly and called a refresh
- * would assert nothing about the route it claims to cover, which is the
- * shape #146 was written against.
+ * so what is asserted is that opening a document with an image lights
+ * the badge, and that one with a metadata block lights none (#831), not
+ * that a function called with a value does. A test that set the state
+ * directly and called a refresh would assert nothing about the route it
+ * claims to cover, which is the shape #146 was written against.
  *
  * The wiring under test is `main.ts`'s: «Images» on the editor's
- * transaction event, «Metadata» on `onFrontmatterChange`. Wired to
+ * transaction event. Wired to
  * `update` instead — the obvious choice — the badge would be right for
  * every keystroke and wrong for every document opened, because
  * `setContent` carries `preventUpdate` and `update` is not emitted for
@@ -20,7 +20,7 @@
  *
  * The wiring is restated in `rig()` rather than imported, because
  * `main.ts` is the application entry point and importing it would boot
- * the whole product. `rig()` is those two subscriptions and nothing
+ * the whole product. `rig()` is that subscription and nothing
  * else; the badge module's own contract is covered in
  * `src/ui/document-badges.test.ts`.
  */
@@ -30,11 +30,12 @@ import { clearImages } from '../editor/image-registry';
 import { createEditor, type EditorInstance } from '../editor/setup';
 import type { FileEntry, FileSnapshot, PlatformIO } from '../platform/types';
 import { shippedElement } from '../test-support/shipped-markup';
-import { setupDocumentBadges } from '../ui/document-badges';
+import { type DocumentBadges, setupDocumentBadges } from '../ui/document-badges';
 import { setupFrontmatterPanel, shouldShowFrontmatterPanel } from '../ui/frontmatter-panel';
 import type { AppContext } from './context';
 import { createDocumentActions, type DocumentActions } from './document-actions';
 import type { ErrorReporter } from './error-reporter';
+import { isOfferedInOverflow } from './header-wiring';
 import { AppState } from './state';
 
 const PLAIN = '/doc/plain.md';
@@ -91,7 +92,7 @@ interface Rig {
   state: AppState;
   actions: DocumentActions;
   instance: EditorInstance;
-  metadata: HTMLElement;
+  badges: DocumentBadges;
   images: HTMLElement;
   textarea: HTMLTextAreaElement;
 }
@@ -114,13 +115,11 @@ function rig(): Rig {
   const panel = setupFrontmatterPanel(state);
   const badges = setupDocumentBadges(instance.editor, { onImagesToggle: () => {} });
 
-  // The two subscriptions `main.ts` installs, and nothing else.
+  // The subscription `main.ts` installs, and nothing else.
   instance.editor.on('transaction', ({ transaction }) => {
     if (!transaction.docChanged) return;
     badges.refreshImages();
   });
-  state.onFrontmatterChange((frontmatter) => badges.refreshMetadata(frontmatter));
-  badges.refreshMetadata(state.frontmatter);
   badges.refreshImages();
 
   const ctx = {
@@ -144,7 +143,7 @@ function rig(): Rig {
     state,
     actions: createDocumentActions(ctx),
     instance,
-    metadata: document.getElementById('badge-metadata') as HTMLElement,
+    badges,
     images: document.getElementById('badge-images') as HTMLElement,
     textarea: document.getElementById('frontmatter-input') as HTMLTextAreaElement,
   };
@@ -155,8 +154,18 @@ function shown(badge: HTMLElement): string {
   return badge.getAttribute('aria-hidden') === 'true' ? '' : (badge.textContent ?? '');
 }
 
-function badgesShown(r: Rig): string[] {
-  return [shown(r.metadata), shown(r.images)].filter((label) => label !== '');
+/** Every document badge of the shipped row the user sees, in order. */
+function badgesShown(_r: Rig): string[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('#header-indicators .document-badge'))
+    .map(shown)
+    .filter((label) => label !== '');
+}
+
+/** The row Metadata (YAML), as the user sees it, or null when hidden. */
+function metadataRow(): string | null {
+  const panel = document.getElementById('frontmatter-panel');
+  if (!panel || panel.classList.contains('hidden')) return null;
+  return panel.querySelector('summary')?.textContent ?? null;
 }
 
 beforeEach(() => {
@@ -171,10 +180,32 @@ beforeEach(() => {
 });
 
 describe('opening a document (R-C12)', () => {
-  it('shows «Metadata» for a document that carries a metadata block', async () => {
+  it('shows no badge for a document that carries a metadata block, and the row Metadata (YAML) (#831)', async () => {
     const r = rig();
     await r.actions.openFilePath(WITH_META);
-    expect(badgesShown(r)).toEqual(['Metadata']);
+    expect(badgesShown(r)).toEqual([]);
+    expect(metadataRow()).toBe('Metadata (YAML)');
+  });
+
+  it('offers no «Metadata» behind the three dots either, and Images and Links as before (#831)', async () => {
+    const r = rig();
+    await r.actions.openFilePath(WITH_BOTH);
+    r.badges.refreshLinks(1);
+    expect(badgesShown(r)).toEqual(['Images', 'Links: 1 broken']);
+    // Every indicator taken out of the bar, as the narrowest width does:
+    // what the menu then offers is what `isOfferedInOverflow` answers.
+    const offered = Array.from(
+      document.querySelectorAll<HTMLElement>('#header-indicators .indicator'),
+    )
+      .filter((ind) => {
+        Object.defineProperty(ind, 'offsetParent', { value: null, configurable: true });
+        return isOfferedInOverflow(ind);
+      })
+      .map((ind) => ind.textContent ?? '');
+    expect(offered).toContain('Images');
+    expect(offered).toContain('Links: 1 broken');
+    expect(offered.filter((label) => /metadata/i.test(label))).toEqual([]);
+    expect(metadataRow()).toBe('Metadata (YAML)');
   });
 
   it('shows «Images» for a document that references an image', async () => {
@@ -183,10 +214,10 @@ describe('opening a document (R-C12)', () => {
     expect(badgesShown(r)).toEqual(['Images']);
   });
 
-  it('shows both, in that order, for a document that carries both', async () => {
+  it('shows «Images» alone for a document that carries both', async () => {
     const r = rig();
     await r.actions.openFilePath(WITH_BOTH);
-    expect(badgesShown(r)).toEqual(['Metadata', 'Images']);
+    expect(badgesShown(r)).toEqual(['Images']);
   });
 
   it('shows neither for a plain document, and leaves nothing in the row', async () => {
@@ -195,7 +226,7 @@ describe('opening a document (R-C12)', () => {
     expect(badgesShown(r)).toEqual([]);
     // Not merely hidden: the label and the tooltip are what the overflow
     // menu copies, so a plain document must leave neither behind (#130).
-    for (const badge of [r.metadata, r.images]) {
+    for (const badge of [r.images]) {
       expect(badge.textContent).toBe('');
       expect(badge.title).toBe('');
     }
@@ -204,7 +235,7 @@ describe('opening a document (R-C12)', () => {
   it('takes the previous document’s badges down when the next one warrants none', async () => {
     const r = rig();
     await r.actions.openFilePath(WITH_BOTH);
-    expect(badgesShown(r)).toEqual(['Metadata', 'Images']);
+    expect(badgesShown(r)).toEqual(['Images']);
 
     await r.actions.openFilePath(PLAIN);
     expect(badgesShown(r)).toEqual([]);
@@ -214,41 +245,25 @@ describe('opening a document (R-C12)', () => {
     const r = rig();
     await r.actions.openFilePath(PLAIN);
     await r.actions.openFilePath(WITH_BOTH);
-    expect(badgesShown(r)).toEqual(['Metadata', 'Images']);
+    expect(badgesShown(r)).toEqual(['Images']);
   });
 });
 
 describe('emptying the metadata in the panel', () => {
-  it('takes «Metadata» down, driven through the textarea’s own input event', async () => {
+  it('lights no badge when the block is emptied or typed again (#831)', async () => {
     const r = rig();
     await r.actions.openFilePath(WITH_META);
-    expect(badgesShown(r)).toEqual(['Metadata']);
     expect(r.textarea.value).toBe('title: Notes');
 
-    // The user's own gesture: select all, delete, which the browser
-    // reports as one `input` event on the textarea. Nothing here writes
-    // `state.frontmatter` — the panel's handler does, and that is the
-    // route this test exists to cover. It is the one route the badge
-    // could most easily have missed, because nothing else in the app
-    // tells anybody the block is gone.
+    // The user's own gesture, through the textarea's own input event.
     r.textarea.value = '';
     r.textarea.dispatchEvent(new Event('input'));
-
     expect(r.state.frontmatter).toBe(null);
-    expect(badgesShown(r)).toEqual([]);
-    expect(r.metadata.title).toBe('');
-  });
-
-  it('brings it back when the user types a block into the panel again', async () => {
-    const r = rig();
-    await r.actions.openFilePath(WITH_META);
-    r.textarea.value = '';
-    r.textarea.dispatchEvent(new Event('input'));
     expect(badgesShown(r)).toEqual([]);
 
     r.textarea.value = 'title: Notes again';
     r.textarea.dispatchEvent(new Event('input'));
-    expect(badgesShown(r)).toEqual(['Metadata']);
+    expect(badgesShown(r)).toEqual([]);
   });
 });
 
@@ -273,7 +288,7 @@ describe('nothing about a badge reaches the file (R-C2)', () => {
   it('saves a document with both badges up byte for byte', async () => {
     const r = rig();
     await r.actions.openFilePath(WITH_BOTH);
-    expect(badgesShown(r)).toEqual(['Metadata', 'Images']);
+    expect(badgesShown(r)).toEqual(['Images']);
 
     await r.actions.handleSave();
 
