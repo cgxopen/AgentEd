@@ -34,7 +34,7 @@ Create and refine AI instructions, knowledge files, project context, and notes w
 </div>
 
 <p align="center">
-  <img src="docs/images/claude-md.gif" width="700" alt="AgentEd editing CLAUDE.md, with a sentence made bold from the floating toolbar and another typed while the token estimate updates; then a YAML value of SKILL.md changed in the Metadata panel; then AGENTS.md with its tasks ticked, a diagram inserted from the Insert menu and listed in the Files panel under assets, and the appearance menu open.">
+  <img src="docs/images/demo-1-1.gif" width="700" alt="AgentEd editing CLAUDE.md: a phrase made bold from the floating toolbar and a list item typed while the token estimate updates; then the Files panel opened, the document saved, and Show links pressed, which lists seven files under Links to and reports one broken link in 35 files, named when its row is opened; then a link in the text followed to SKILL.md, with its diagram and its YAML metadata opened; then the appearance menu, and the same window in a dark palette.">
 </p>
 
 [**See AgentEd in action · 1 minute**](https://agentedapp.com/#demo)
@@ -118,10 +118,18 @@ Open `CLAUDE.md`, `AGENTS.md`, and project notes as formatted documents. Select 
 Tick tasks in `AGENTS.md` and add a diagram for the people who read the file alongside the agent. Pasted images are written to the adjacent `assets/` folder when you save.
 
 <p align="center">
-  <img src="docs/images/agents-checklist-diagram.png" alt="AgentEd showing AGENTS.md with checked and unchecked tasks, a workflow diagram, and the Files panel listing assets/diagram.png.">
+  <img src="docs/images/agents-checklist-files.png" alt="AgentEd showing AGENTS.md with checked and unchecked tasks and a workflow diagram; the Files panel lists AGENTS.md, notes.md, SKILL.md and assets/diagram.png.">
 </p>
 
 When sharing a document that uses local images, include its referenced `assets/` folder so the images remain available.
+
+### Move between linked files
+
+Open a knowledge file and follow its links to the files around it. The Files panel lists the files the open document links to, and checks the folder it shows for links that point to a file that is not there (desktop).
+
+<p align="center">
+  <img src="docs/images/linked-files.png" alt="AgentEd showing progressive-disclosure.md, a knowledge file, with its YAML metadata open above the text, links in the text and a table; the Files panel lists the Markdown files of the folder, reports no broken links in 11 files, and lists nine files under Links to.">
+</p>
 
 ## Installation
 
