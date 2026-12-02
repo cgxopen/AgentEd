@@ -1,4 +1,6 @@
+import { ADJACENT_ATTRIBUTE } from './adjacency';
 import { inertTemplate } from './inert-html';
+import { LIST_MARKER_ATTRIBUTE } from './list-marker';
 import { LIST_SPACING_ATTRIBUTE } from './list-spacing';
 
 /**
@@ -82,6 +84,15 @@ function dropEmptyOpeningParagraph(item: Element): void {
 }
 
 /**
+ * Give `run` the value `list` has for `attribute`, the empty value included,
+ * and nothing where the list has none.
+ */
+function carry(attribute: string, list: Element, run: Element): void {
+  const value = list.getAttribute(attribute);
+  if (value !== null) run.setAttribute(attribute, value);
+}
+
+/**
  * Regroup one list's direct items into consecutive runs of a single kind,
  * each in its own `<ul>`, and mark the task-item runs.
  *
@@ -93,8 +104,20 @@ function dropEmptyOpeningParagraph(item: Element): void {
  * as far as here (`itemSpacingStamp` in `list-spacing.ts`). A blank line where
  * the kind changes stands inside no run and makes none loose, so a run of one
  * item is never loose. Until #817 no run was, and the file lost the line at
- * the first save with no edit. The marker of the list, and its place directly
- * under the block above, are still not carried to a run (#819).
+ * the first save with no edit.
+ *
+ * **Each run takes the marker of the list, and the first run its place under
+ * the block above** (#819). The file wrote one list with one marker, so every
+ * run needs it to be written back as that list. Until #819 each was written
+ * with a hyphen, and where the marker alone kept the list apart from another,
+ * a save with no edit could make the two one, as before #431. The place, or
+ * the count of blank lines the same attribute holds (#568, #590, #601), is
+ * about the block above the list, and only the first run stands under it.
+ * Until #819 it was lost, and the first save added a blank line or lost some.
+ *
+ * A document or a page cannot supply either: both names are taken out of the
+ * raw HTML of a file and out of pasted HTML before the list is split
+ * (`stamped-attributes.ts`).
  */
 function splitMixedList(list: Element, items: readonly Element[]): void {
   // Every list reached here came from `querySelectorAll` on a container this
@@ -113,7 +136,10 @@ function splitMixedList(list: Element, items: readonly Element[]): void {
   for (const item of items) {
     const itemIsTask = isTaskItem(item);
     if (run === null || runIsTask !== itemIsTask) {
+      const isFirstRun = run === null;
       run = list.ownerDocument.createElement('ul');
+      carry(LIST_MARKER_ATTRIBUTE, list, run);
+      if (isFirstRun) carry(ADJACENT_ATTRIBUTE, list, run);
       if (itemIsTask) run.setAttribute('data-type', TASK_LIST_TYPE);
       parent.insertBefore(run, list);
       runIsTask = itemIsTask;
