@@ -37,7 +37,7 @@ Create and refine AI instructions, knowledge files, project context, and notes w
   <img src="docs/images/demo-1-1.gif" width="700" alt="AgentEd editing CLAUDE.md: a phrase made bold from the floating toolbar and a list item typed while the token estimate updates; then the Files panel opened, the document saved, and Show links pressed, which lists seven files under Links to and reports one broken link in 35 files, named when its row is opened; then a link in the text followed to SKILL.md, with its diagram and its YAML metadata opened; then the appearance menu, and the same window in a dark palette.">
 </p>
 
-[**See AgentEd in action · 1 minute**](https://agentedapp.com/#demo)
+[**See AgentEd in action · about a minute**](https://agentedapp.com/#demo)
 
 [Download](#download-and-get-started) · [Features](#features) · [Installation](#installation) · [Keyboard shortcuts](#keyboard-shortcuts) · [Known limitations](#known-limitations) · [Build from source](#building-from-source) · [Contributing](#contributing)
 
@@ -250,6 +250,8 @@ You can remove those folders separately if you also want to delete the applicati
 
 On macOS, `Cmd+H` hides AgentEd rather than opening Replace.
 
+`Ctrl+Shift+F` (`Cmd+Shift+F` on macOS) is from the next release, not in 1.1.0.
+
 The same list opens inside AgentEd from **Help → Keyboard Shortcuts**, in a window of its own, written for the keys of your platform.
 
 ## Known limitations
@@ -262,7 +264,7 @@ Known limitations in this release:
 - **Spell check:** one language at a time. On Windows, it uses the first preferred language for which a dictionary is available, or falls back to the Windows display language. Changes to the preferred language list take effect after all AgentEd windows have been closed and the application restarted.
 - **Linux coverage:** testing was limited to Ubuntu 24.04 with GNOME on Wayland in a virtual machine with 3D acceleration off. Other distributions, desktop environments, X11, and configurations with 3D acceleration have not been tested. No `.rpm` package is published.
 - **Inserting metadata:** **Insert → Metadata** is not part of undo. Deleting every field in the panel removes the metadata block.
-- **`Ctrl+Alt` shortcuts on some keyboard layouts:** on Windows, with a layout where `AltGr` types accents, such as Romanian, some `Ctrl+Alt` shortcuts do not reach the editor: `Ctrl+Alt+2` and `Ctrl+Alt+0` type an accent instead. Other `Ctrl+Alt` shortcuts may behave the same on such layouts. The toolbar reaches the same commands when text is selected, or at the caret with `Ctrl+Shift+F` or Edit, Formatting toolbar: the heading list for the heading levels and body text, and the Code block and Footnote buttons, which are also in the Insert menu.
+- **`Ctrl+Alt` shortcuts on some keyboard layouts:** on Windows, with a layout where `AltGr` types accents, such as Romanian, some `Ctrl+Alt` shortcuts do not reach the editor: `Ctrl+Alt+2` and `Ctrl+Alt+0` type an accent instead. Other `Ctrl+Alt` shortcuts may behave the same on such layouts. The toolbar reaches the same commands when text is selected, or at the caret with `Ctrl+Shift+F` or Edit, Formatting toolbar (both from the next release, not in 1.1.0): the heading list for the heading levels and body text, and the Code block and Footnote buttons, which are also in the Insert menu.
 
 Further format behaviour and exceptions are documented in [REQUIREMENTS.md](REQUIREMENTS.md).
 
