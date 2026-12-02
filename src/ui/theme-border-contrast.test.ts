@@ -147,8 +147,8 @@ const MENUBAR_FAMILY = [
   'sidebar-toggle',
 ];
 
-/** The two readouts of the bar: the run of counts and the «Metadata» badge. */
-const READOUTS = ['count-readout', 'badge-metadata'];
+/** The readout of the bar: the run of counts, since the «Metadata» badge left (#831). */
+const READOUTS = ['count-readout'];
 
 /**
  * The outline that said pressable from #332, and the 3 to 1 it was held to at
@@ -179,8 +179,8 @@ describe('every header control is transparent at rest (#368)', () => {
   });
 
   /**
-   * The labels a readout holds in `--muted`: the word and character counts and
-   * the «Metadata» badge. Until #368 they sat on the readout fill, where they
+   * The labels a readout holds in `--muted`: the word and character counts.
+   * Until #368 they sat on the readout fill, where they
    * measured 4.31 in paper and 4.43 in light; on the bar they are text on the
    * page colour, and this row holds them there at the 4.5 they need.
    */
@@ -189,7 +189,7 @@ describe('every header control is transparent at rest (#368)', () => {
     const tokens = palettes.get(name)!;
     const bar = declared(element('menubar'), 'background');
     if (bar === null) throw new Error('no rule gives the menubar a background');
-    for (const id of ['word-count', 'char-count', 'badge-metadata']) {
+    for (const id of ['word-count', 'char-count']) {
       const el = element(id);
       const colour = declared(el, 'color');
       expect(colour, id).toBe('var(--muted)');

@@ -206,19 +206,15 @@ describe('one rule gives every button in the bar its form', () => {
     // radius and padding are one; what tells the two apart is what follows,
     // the hover and the press a readout does not take.
     const readout = element('count-readout');
-    const badge = element('badge-metadata');
     const button = element('badge-images');
     const box = (el: Element, property: string) =>
       valuesReaching(atEveryWidth, el, property).at(-1);
 
     for (const property of ['height', 'border-radius', 'padding', 'display', 'align-items']) {
       expect(box(readout, property), `readout / ${property}`).toBe(box(button, property));
-      expect(box(badge, property), `badge / ${property}`).toBe(box(button, property));
     }
-    for (const el of [readout, badge]) {
-      expect(box(el, 'background'), `${el.id} is not filled`).toBe('none');
-      expect(box(el, 'border'), `${el.id} is not outlined`).toBeUndefined();
-    }
+    expect(box(readout, 'background'), 'count-readout is not filled').toBe('none');
+    expect(box(readout, 'border'), 'count-readout is not outlined').toBeUndefined();
     for (const id of FAMILY) {
       expect(box(element(id), 'background'), `${id} is not filled`).toBe('none');
       expect(box(element(id), 'border'), `${id} is not outlined`).toBe('1px solid transparent');
@@ -226,7 +222,7 @@ describe('one rule gives every button in the bar its form', () => {
   });
 
   it('gives a readout nothing that says it can be pressed', () => {
-    for (const id of ['count-readout', 'badge-metadata']) {
+    for (const id of ['count-readout']) {
       const el = element(id);
       expect(el.tagName.toLowerCase(), id).not.toBe('button');
       expect(el.className, id).not.toMatch(/header-edge-button/);
@@ -238,8 +234,8 @@ describe('one rule gives every button in the bar its form', () => {
         expect(shaded, `${id} ${state}`).toBe(false);
       }
     }
-    // `cursor: help` on the badge is the one exception and it is deliberate:
-    // the badge says what it is on hover and has said so since R-C12.
+    // No readout takes a cursor of its own: the one exception, `cursor: help`
+    // on the «Metadata» badge, left with the badge (#831).
     expect(valuesReaching(atEveryWidth, element('count-readout'), 'cursor')).toEqual([]);
   });
 
@@ -255,7 +251,7 @@ describe('one rule gives every button in the bar its form', () => {
   it('leaves the spans out of the family', () => {
     // R-C12 keeps the informative chips quiet; the frame is the reading rule
     // for what can be pressed, so nothing that cannot be pressed carries it.
-    for (const id of ['token-number', 'token-unit', 'word-count', 'char-count', 'badge-metadata']) {
+    for (const id of ['token-number', 'token-unit', 'word-count', 'char-count']) {
       const el = element(id);
       expect(el.tagName.toLowerCase(), id).toBe('span');
       expect(el.className, id).not.toMatch(/header-edge-button/);
@@ -399,7 +395,7 @@ describe('nothing the issue said it would not move has moved', () => {
     // class specificity — these rows hold both halves of that.
     expect(element('indicator-search').className).toMatch(/indicator-collapse-800/);
     expect(element('badge-images').className).toMatch(/indicator-collapse-600/);
-    expect(element('badge-metadata').className).toMatch(/indicator-collapse-600/);
+    expect(element('badge-links').className).toMatch(/indicator-collapse-600/);
     const collapse = rules.filter((rule) => rule.selector.startsWith('.indicator-collapse-'));
     expect(collapse.length).toBe(3);
     for (const rule of collapse) {

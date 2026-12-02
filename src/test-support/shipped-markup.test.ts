@@ -53,11 +53,11 @@ describe('shippedElement', () => {
     const row = shippedElement(
       `<div id="header-indicators">
          <div id="count-readout"><span id="token-number">-</span></div>
-         <span id="badge-metadata"></span>
+         <button id="badge-images"></button>
        </div>tail`,
       '<div id="header-indicators">',
     );
-    expect(row).toContain('badge-metadata');
+    expect(row).toContain('badge-images');
     expect(row.endsWith('</div>')).toBe(true);
   });
 });

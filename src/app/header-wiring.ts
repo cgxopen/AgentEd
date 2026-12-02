@@ -156,8 +156,8 @@ function setupOverflowPopover(): void {
  * Two different facts, and this menu used to know only the second (#130):
  *
  * **Has its own module withdrawn it?** `aria-hidden="true"` is that
- * statement — *this is not part of the interface right now*. «Metadata»
- * and «Images» say it on a document that warrants neither, and an
+ * statement — *this is not part of the interface right now*. «Images»
+ * and «Links» say it on a document that warrants neither, and an
  * indicator that has taken itself out has nothing to offer: its text is
  * whatever it last said, and its click reaches a handler with nothing to
  * show. It is not offered, at any width. The context indicator this was

@@ -415,11 +415,11 @@ html:not([data-theme-applied]) body {
  * worst. Only on the bar that draws its own frame: the web build and the Linux
  * lane keep the collapse at 600 they had. The overflow list offers whatever the
  * bar hides, so the badges reach it with nothing else changed. The measurement
- * was taken with three badges in the bar, the third being the context
- * indicator removed on #401, so the figure above is the worst case rather than
- * the current one. */
+ * was taken with three badges in the bar, «Metadata», «Images» and the context
+ * indicator, removed on #831 and #401, so the figure above is the worst case
+ * rather than the current one. */
 @media (max-width: 900px) {
-  #menubar.window-frame-own :is(#badge-metadata, #badge-images, #badge-links) {
+  #menubar.window-frame-own :is(#badge-images, #badge-links) {
     display: none;
   }
 }
@@ -497,7 +497,7 @@ html:not([data-theme-applied]) body {
  * the caption buttons beside it are flat. What is drawn is state:
  *
  * - **hover and pressed**, one shade, `--hover-overlay`, and only on what can
- *   be pressed: the counts and the «Metadata» badge take none;
+ *   be pressed: the counts take none;
  * - **lit**, `--hover-overlay-strong`, on a control while its surface is open.
  *
  * This reverses the rule of #332, under which an outline meant a button and a
@@ -3419,9 +3419,8 @@ button.indicator-search:hover {
  * a state, nothing that makes a document with a metadata block or an
  * `assets/` folder look like a document with a problem. They are muted
  * chips in the same row as the counts, and a plain document shows
- * neither. `span` for «Metadata», which is hover-only, and `button` for
- * «Images», which opens the popover — so only the second gets a cursor
- * and a hover ground.
+ * neither. Both are buttons, each opening its list, so both get a cursor
+ * and a hover ground; a metadata block has no badge (#831).
  */
 .document-badge {
   color: var(--muted);
@@ -3429,14 +3428,9 @@ button.indicator-search:hover {
   font-size: 12px;
 }
 
-/* «Metadata» is a span, so it is a readout; «Images» is a button, so it takes
- * the hover and the press. Both wear the same box, undrawn at rest since #368:
- * the pill the badges used to be is gone, because a shape of its own was a
- * third thing to read in the bar. */
-span.document-badge {
-  cursor: help;
-}
-
+/* A badge is a button, so it takes the hover and the press. It wears the box
+ * of the bar, undrawn at rest since #368: the pill the badges used to be is
+ * gone, because a shape of its own was a third thing to read in the bar. */
 button.document-badge {
   cursor: pointer;
 }

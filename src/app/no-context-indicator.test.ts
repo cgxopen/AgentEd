@@ -131,7 +131,6 @@ beforeEach(() => {
     statusbar: { refresh: () => badges.refreshImages() },
     frontmatterPanel: { refresh: () => {}, setVisible: () => {} },
   } as unknown as AppContext;
-  state.onFrontmatterChange((fm) => badges.refreshMetadata(fm));
   actions = createDocumentActions(ctx);
 });
 
@@ -166,7 +165,6 @@ describe('the header after opening a document with context files around it (#401
       'word-count',
       'char-count',
       'indicator-search',
-      'badge-metadata',
       'badge-images',
       'badge-links',
     ]);

@@ -230,15 +230,10 @@ ctx.frontmatterPanel.setVisible(shouldShowFrontmatterPanel(state));
 
 // The R-C12 document-kind badges, and the popover «Images» opens.
 //
-// **Both halves are subscriptions rather than calls at the sites that
-// change the document** (#196). «Images» rides on the editor's own
-// update event, beside the counts; «Metadata» rides on
-// `onFrontmatterChange`, which every writer of the block goes through
-// now that `AppState.frontmatter` is an accessor. Wiring either from the
-// places that replace a document instead would mean four call sites to
-// keep in step, and the one that would have been missed is the panel's
-// own textarea — the route where a user empties the metadata and
-// whatever was drawn from it stays on screen.
+// **«Images» is a subscription rather than calls at the sites that change
+// the document** (#196): it rides on the editor's own update event, beside
+// the counts. A metadata block has no badge (#831): the row Metadata (YAML)
+// above the text says it.
 ctx.assetsPopover = setupAssetsPopover({
   loadSummary: async () => {
     const io = await getPlatformIO();
@@ -316,8 +311,6 @@ editor.on('transaction', ({ transaction }) => {
     console.error('[main] the files panel could not be redrawn after an edit:', e);
   });
 });
-state.onFrontmatterChange((frontmatter) => documentBadges.refreshMetadata(frontmatter));
-documentBadges.refreshMetadata(state.frontmatter);
 documentBadges.refreshImages();
 
 // Phase 5 — managers (need editor + panels in ctx).

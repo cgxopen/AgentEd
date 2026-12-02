@@ -79,7 +79,6 @@ describe('the header under the system buttons (#615)', () => {
       '#header-indicators',
       '#count-readout',
       '#token-number',
-      '#badge-metadata',
     ]) {
       expect(element(selector).hasAttribute(DRAG_REGION), selector).toBe(true);
     }
