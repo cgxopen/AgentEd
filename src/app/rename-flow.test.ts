@@ -343,6 +343,18 @@ describe('the messages, one per refusal', () => {
     expect(renameRefusalMessage({ kind: 'other', detail: 'disk full' })).toContain('disk full');
     expect(RENAME_FAILED_TITLE).toBe('Not renamed');
   });
+
+  it('says a name Windows cannot take in the words approved on #845', () => {
+    expect(renameRefusalMessage({ kind: 'character', detail: 'a:b.md' })).toBe(
+      'a:b.md cannot be a file name on Windows. A name cannot contain < > : " | ? *.',
+    );
+    expect(renameRefusalMessage({ kind: 'controlCharacter' })).toBe(
+      'The name holds a control character, such as a tab, which Windows does not allow in a file name.',
+    );
+    expect(renameRefusalMessage({ kind: 'reserved', detail: 'CON.md' })).toBe(
+      'CON.md cannot be a file name on Windows. The names CON, PRN, AUX, NUL, COM1 to COM9 and LPT1 to LPT9 are reserved, with any extension.',
+    );
+  });
 });
 
 describe('the Rename dialog, in the shipped page', () => {

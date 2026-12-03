@@ -14,9 +14,17 @@
 //!   cannot leave its folder;
 //! - an extension other than `.md`, `.markdown` and `.mkd`, which AgentEd
 //!   could not open again (R-C11); a name typed with none keeps the old one;
+//! - on Windows alone, a name that system cannot take (#845): one holding a
+//!   character it does not allow or a control character, or a name it keeps
+//!   for a device;
 //! - a name already taken by another file, told apart from the same file
 //!   spelled with other letter case by the listing of the folder;
 //! - a document no longer on disk.
+//!
+//! **A failure of the rename itself** that the system answers as not found is
+//! told as the document gone only when the document is not at its path after
+//! it (#845): Windows answers so for a new name it reads as a stream of
+//! another file, and the document was there a moment before.
 //!
 //! **What it cannot promise**: the check of a taken name is made just before
 //! the rename, and a file appearing under the new name in that instant would
@@ -31,6 +39,46 @@ use std::path::{Component, Path, PathBuf};
 /// The extensions a document may be renamed to, in lower case (R-C11).
 const MARKDOWN: [&str; 3] = ["md", "markdown", "mkd"];
 
+/// The characters Windows does not allow in a file name, beside the two
+/// separators `final_name` refuses on every system (Naming Files, Paths, and
+/// Namespaces, learn.microsoft.com). A colon names a stream of a file there.
+const WINDOWS_CHARACTERS: [char; 7] = ['<', '>', ':', '"', '|', '?', '*'];
+
+/// The names Windows keeps for devices, in upper case, as the same page lists
+/// them: reserved with any extension, so `CON.md` is `CON` (owner decision of
+/// 2026-12-03 on #845). `\u{b9}`, `\u{b2}` and `\u{b3}` are the superscript
+/// digits one, two and three, which the page names after COM and LPT too.
+const WINDOWS_RESERVED: [&str; 28] = [
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "COM\u{b9}",
+    "COM\u{b2}",
+    "COM\u{b3}",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9",
+    "LPT\u{b9}",
+    "LPT\u{b2}",
+    "LPT\u{b3}",
+];
+
 /// Why a rename was not made, for the message the person reads.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", content = "detail", rename_all = "camelCase")]
@@ -39,6 +87,13 @@ pub enum Refusal {
     InvalidName,
     /// An extension AgentEd does not open, as typed.
     Extension(String),
+    /// A character Windows does not allow in a file name, with the name as it
+    /// would be written (#845).
+    Character(String),
+    /// A control character, which Windows does not allow in a file name.
+    ControlCharacter,
+    /// A name Windows keeps for a device, as it would be written.
+    Reserved(String),
     /// Another file already has the name, as it would be written.
     Taken(String),
     /// The document is no longer at its path.
@@ -74,7 +129,7 @@ pub fn rename(document: &Path, name: &str) -> Result<String, Refusal> {
     if taken(&folder, &old_name, &new_name, &target) {
         return Err(Refusal::Taken(new_name));
     }
-    fs::rename(document, &target).map_err(refusal_of)?;
+    fs::rename(document, &target).map_err(|e| refusal_of(e, document))?;
     Ok(target.to_string_lossy().into_owned())
 }
 
@@ -103,20 +158,53 @@ fn typed_extension(name: &str) -> Option<&str> {
 }
 
 /// The name as it will be written: trimmed, checked, and given the extension of
-/// the old name when it was typed without one.
+/// the old name when it was typed without one. It always ends in that
+/// extension, so it never ends in a space or a full stop, which Windows refuses
+/// too.
 fn final_name(name: &str, old_name: &str) -> Result<String, Refusal> {
     let name = name.trim();
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\']) {
         return Err(Refusal::InvalidName);
     }
-    match typed_extension(name) {
-        Some(ext) if MARKDOWN.contains(&ext.to_ascii_lowercase().as_str()) => Ok(name.to_string()),
-        Some(ext) => Err(Refusal::Extension(ext.to_string())),
+    let written = match typed_extension(name) {
+        Some(ext) if MARKDOWN.contains(&ext.to_ascii_lowercase().as_str()) => name.to_string(),
+        Some(ext) => return Err(Refusal::Extension(ext.to_string())),
         None => {
             let old_ext = typed_extension(old_name).unwrap_or("md");
-            Ok(format!("{name}.{old_ext}"))
+            format!("{name}.{old_ext}")
         }
+    };
+    // Which names the system refuses is answered by the target this binary is
+    // built for, the system it will ask: the characters and the reserved names
+    // are rules of the Win32 path syntax, which every path a Windows build
+    // passes goes through, a share on a Linux server included, while macOS and
+    // Linux take them. The system itself would replace this flag, asked by
+    // the rename; it is asked before so the person reads about the name rather
+    // than what the system said, and `refusal_of` still reads its answer.
+    match windows_refusal(&written) {
+        Some(refusal) if cfg!(windows) => Err(refusal),
+        _ => Ok(written),
     }
+}
+
+/// What Windows would refuse in `name`, the name as it would be written, or
+/// `None`. A plain function on every target, so its tests run on any system;
+/// only a Windows build acts on it, in `final_name`. Bounded by the characters
+/// of one name.
+fn windows_refusal(name: &str) -> Option<Refusal> {
+    if name.chars().any(|c| c < ' ') {
+        return Some(Refusal::ControlCharacter);
+    }
+    if name.contains(WINDOWS_CHARACTERS) {
+        return Some(Refusal::Character(name.to_string()));
+    }
+    // A device name holds with any extension: the text before the first dot,
+    // spaces before that dot left out.
+    let device = name.split('.').next().unwrap_or(name).trim_end_matches(' ');
+    let device = device.to_uppercase();
+    WINDOWS_RESERVED
+        .contains(&device.as_str())
+        .then(|| Refusal::Reserved(name.to_string()))
 }
 
 /// Whether `new_name` belongs to another file than the document.
@@ -147,9 +235,13 @@ fn taken(folder: &Path, old_name: &str, new_name: &str, target: &Path) -> bool {
 /// What a failed rename tells the person: another program holding the file
 /// (Windows sharing and lock violations, os errors 32 and 33), a folder the
 /// system protects, a file gone, or what the system said.
-fn refusal_of(e: io::Error) -> Refusal {
+///
+/// A not found is the file gone only when `document` is not at its path after
+/// the failure (#845); otherwise it came from the new name, and what the
+/// system said is told.
+fn refusal_of(e: io::Error, document: &Path) -> Refusal {
     match (e.kind(), e.raw_os_error()) {
-        (io::ErrorKind::NotFound, _) => Refusal::Gone,
+        (io::ErrorKind::NotFound, _) if !document.exists() => Refusal::Gone,
         (_, Some(32 | 33)) if cfg!(windows) => Refusal::Locked,
         (io::ErrorKind::PermissionDenied, _) => Refusal::Denied,
         _ => Refusal::Other(e.to_string()),
@@ -351,6 +443,117 @@ mod tests {
         assert_eq!(rename(&f.path("held.md"), "free"), Err(Refusal::Locked));
     }
 
+    /// A name ending in a space or a full stop, which Windows refuses, never
+    /// reaches the system: it is trimmed, and the name written ends in an
+    /// extension.
+    #[test]
+    fn a_name_written_never_ends_in_a_space_or_a_full_stop() {
+        assert_eq!(final_name("a ", "x.md"), Ok("a.md".into()));
+        assert_eq!(final_name("a.", "x.md"), Ok("a..md".into()));
+        assert_eq!(final_name("a. ", "x.mkd"), Ok("a..mkd".into()));
+    }
+
+    #[test]
+    fn windows_refuses_each_character_it_does_not_allow() {
+        for c in ['<', '>', ':', '"', '|', '?', '*'] {
+            let name = format!("a{c}b.md");
+            assert_eq!(
+                windows_refusal(&name),
+                Some(Refusal::Character(name.clone())),
+                "{name:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn windows_refuses_a_control_character() {
+        for name in [
+            "a\tb.md",
+            "a\u{1}b.md",
+            "a\u{1f}b.md",
+            "a\0b.md",
+            "a:\tb.md",
+        ] {
+            assert_eq!(
+                windows_refusal(name),
+                Some(Refusal::ControlCharacter),
+                "{name:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn windows_refuses_a_device_name_with_any_extension_in_any_case() {
+        for device in WINDOWS_RESERVED {
+            for name in [
+                format!("{device}.md"),
+                format!("{}.md", device.to_lowercase()),
+                format!("{device}.tar.md"),
+                format!("{device} .md"),
+            ] {
+                assert_eq!(
+                    windows_refusal(&name),
+                    Some(Refusal::Reserved(name.clone())),
+                    "{name:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn windows_takes_names_that_only_look_like_those() {
+        for name in [
+            "a.md",
+            "a b.md",
+            "console.md",
+            "COM10.md",
+            "COM0.md",
+            "LPT.md",
+            "my CON.md",
+            "notes.CON.md",
+            "a\u{7f}b.md",
+        ] {
+            assert_eq!(windows_refusal(name), None, "{name:?}");
+        }
+    }
+
+    /// The one line no test of this module can see on CI, which runs it on
+    /// Linux alone: on Windows each name is refused and nothing moves; on the
+    /// other systems, which take these names, each is renamed.
+    #[test]
+    fn a_name_windows_refuses_is_refused_there_alone() {
+        for (typed, written) in [
+            ("a:b", "a:b.md"),
+            ("a?b.md", "a?b.md"),
+            ("CON.md", "CON.md"),
+            ("nul", "nul.md"),
+            ("a\tb", "a\tb.md"),
+        ] {
+            let f = Fixture::new(&[("doc.md", "D")]);
+            let answer = rename(&f.path("doc.md"), typed);
+            if cfg!(windows) {
+                assert_eq!(answer, Err(windows_refusal(written).unwrap()), "{typed:?}");
+                assert_eq!(f.names(), ["doc.md"]);
+            } else {
+                assert_eq!(answer, Ok(f.path(written).to_string_lossy().into_owned()));
+                assert_eq!(f.names(), [written]);
+                assert_eq!(fs::read_to_string(f.path(written)).unwrap(), "D");
+            }
+        }
+    }
+
+    #[test]
+    fn a_not_found_is_the_document_gone_only_when_it_is_not_there() {
+        let f = Fixture::new(&[("here.md", "H")]);
+        // Os error 2 is a file not found on Windows and on Linux alike.
+        let not_found = || io::Error::from_raw_os_error(2);
+        assert_eq!(
+            refusal_of(not_found(), &f.path("here.md")),
+            Refusal::Other(not_found().to_string())
+        );
+        assert_eq!(refusal_of(not_found(), &f.path("gone.md")), Refusal::Gone);
+    }
+
     #[test]
     fn the_refusals_reach_the_page_as_kind_and_detail() {
         assert_eq!(
@@ -360,6 +563,18 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&Refusal::Locked).unwrap(),
             r#"{"kind":"locked"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&Refusal::Character("a:b.md".into())).unwrap(),
+            r#"{"kind":"character","detail":"a:b.md"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&Refusal::ControlCharacter).unwrap(),
+            r#"{"kind":"controlCharacter"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&Refusal::Reserved("CON.md".into())).unwrap(),
+            r#"{"kind":"reserved","detail":"CON.md"}"#
         );
     }
 }
