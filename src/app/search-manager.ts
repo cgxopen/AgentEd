@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { isReplacingDocument } from '../editor/document-load';
 import {
   createSearchEngine,
   type SearchEngine,
@@ -92,7 +93,15 @@ export function createSearchManager(deps: SearchManagerDeps): SearchManager {
     return panel.toggles();
   }
 
+  /**
+   * Whether the count describes a search the engine holds (#844): true once a
+   * query was searched, false for an empty field, a refused pattern and a
+   * closed panel, whose labels say something else and must stay.
+   */
+  let counting = false;
+
   function runSearch(query: string): void {
+    counting = false;
     if (!query) {
       engine.clear();
       panel.setCount('No results');
@@ -105,6 +114,7 @@ export function createSearchManager(deps: SearchManagerDeps): SearchManager {
       panel.setInvalid(true);
       return;
     }
+    counting = true;
     panel.setInvalid(false);
     if (result.matches === 0) {
       panel.setCount('No results');
@@ -121,6 +131,30 @@ export function createSearchManager(deps: SearchManagerDeps): SearchManager {
     }
     panel.setCount(`${engine.currentIndex()} of ${total}`);
   }
+
+  // **The count follows the document, by every route that changes it** (#844).
+  // The vendored plugin finds the matches again on every transaction that
+  // changes the document, a keystroke, an undo, a paste or a document arriving
+  // through `replaceDocument`, and the highlights follow at once; the count was
+  // written only by the routes of the panel, so it named matches that were no
+  // longer there. A transaction is the one address every route passes, for the
+  // reason of #196 in `main.ts`: `update` is not emitted for a document
+  // arriving.
+  //
+  // **Which match is current after the change** (owner decision of
+  // 2026-12-03 on #844): a document arriving starts from its first match,
+  // since the place of a match in the document before means nothing in this
+  // one; `isReplacingDocument` is true for exactly the transactions of every
+  // route that puts a document on screen, a reload included. Any other change
+  // is an edit of the document the person is in, and the current match keeps
+  // its place in the order, as the highlights always did, brought back in
+  // range by the engine when fewer matches remain.
+  editor.on('transaction', ({ transaction }) => {
+    if (!transaction.docChanged || !counting) return;
+    if (isReplacingDocument()) engine.restartAtFirst();
+    else engine.keepCurrentInRange();
+    refreshCount();
+  });
 
   // Callbacks fired by the panel into the manager. Declared here so
   // the panel can be constructed first, then methods below can
@@ -236,6 +270,7 @@ export function createSearchManager(deps: SearchManagerDeps): SearchManager {
     close() {
       const wasOpen = panel.isOpen();
       if (wasOpen) closedAt = engine.currentIndex();
+      counting = false;
       panel.close();
       // **A closed panel means the search is over** (#384, owner decision of
       // 2026-09-19): every route here clears the highlights, the cross,
