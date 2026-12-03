@@ -22,6 +22,9 @@ export interface MarkdownTree {
 export type RenameRefusal =
   | { readonly kind: 'invalidName' }
   | { readonly kind: 'extension'; readonly detail: string }
+  | { readonly kind: 'character'; readonly detail: string }
+  | { readonly kind: 'controlCharacter' }
+  | { readonly kind: 'reserved'; readonly detail: string }
   | { readonly kind: 'taken'; readonly detail: string }
   | { readonly kind: 'gone' }
   | { readonly kind: 'locked' }

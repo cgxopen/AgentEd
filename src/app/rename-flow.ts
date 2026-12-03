@@ -8,8 +8,8 @@ import type { AppState } from './state';
  *
  * **The order**: the file must still be there; then the R-C14 check of a save,
  * whose dialog comes first when the file changed on disk; then the name, which
- * the native command checks (extension, separator, a name taken by another
- * file); then the rename. A refusal at any step leaves the file under its old
+ * the native command checks (extension, separator, on Windows a name that
+ * system cannot take, a name taken by another file); then the rename. A refusal at any step leaves the file under its old
  * name and the document as it was, and says why.
  *
  * **After it**, the path of the document moves to the new name and the R-C14
@@ -30,6 +30,14 @@ export function renameRefusalMessage(refusal: RenameRefusal): string {
       return 'A name cannot be empty, and cannot contain / or \\.';
     case 'extension':
       return `AgentEd opens .md, .markdown and .mkd files, so the name cannot end in .${refusal.detail}.`;
+    // The three below are refused on Windows alone (#845, owner decision of
+    // 2026-12-03, words approved there).
+    case 'character':
+      return `${refusal.detail} cannot be a file name on Windows. A name cannot contain < > : " | ? *.`;
+    case 'controlCharacter':
+      return 'The name holds a control character, such as a tab, which Windows does not allow in a file name.';
+    case 'reserved':
+      return `${refusal.detail} cannot be a file name on Windows. The names CON, PRN, AUX, NUL, COM1 to COM9 and LPT1 to LPT9 are reserved, with any extension.`;
     case 'taken':
       return `${refusal.detail} already exists in this folder. Choose another name.`;
     case 'gone':
