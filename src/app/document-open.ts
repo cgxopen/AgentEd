@@ -147,7 +147,8 @@ export function createOpenDocumentAtPath(
         releaseStaged(prepared.display);
         return;
       }
-      applyPreparedDocument(prepared, ctx, options.redraw === 'same-document' ? 'reload' : 'open');
+      const reload = options.redraw === 'same-document';
+      applyPreparedDocument(prepared, ctx, reload ? 'reload' : 'open');
 
       const folder = dirname(path);
       if (folder.length > 0) saveLastOpenedFolder(folder);
@@ -155,7 +156,10 @@ export function createOpenDocumentAtPath(
       // whole of which opens enter the recent list (#381).
       if (io.pathsOutliveSession) recordRecentFile(path);
 
-      ctx.state.sidebarRootFromClick = options.sidebarRoot ?? null;
+      // A reload is the same document read again, not an arrival (#387), so
+      // the root a click kept stays where the person asked it to be (#852).
+      // Every open sets it from what its caller passed, as before (#178).
+      if (!reload) ctx.state.sidebarRootFromClick = options.sidebarRoot ?? null;
       await ctx.refreshSidebar(options.redraw ?? 'document-arrived');
       ctx.updateCloseEnabled();
     } catch (e) {
