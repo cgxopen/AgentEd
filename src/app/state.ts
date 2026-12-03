@@ -287,6 +287,41 @@ export class AppState {
   }
 
   /**
+   * The number of the latest document operation asked for (#838, B). An open,
+   * a reload, New, New from Template, Close, Save As and a rename each take
+   * one when they start, and an open lands only while its number is still the
+   * latest: the last thing asked for wins, and an open overtaken by a later
+   * one applies nothing.
+   */
+  private lastTurn = 0;
+
+  /**
+   * Moves each time another document comes on screen (#838, D): an open that
+   * lands, New, New from Template and Close; not a reload of the document
+   * already shown. A save, a Save As or a rename reads it when it starts and,
+   * once it has moved, writes nothing more, to the disk or to the state, for
+   * the document that was left.
+   */
+  private onScreen = 0;
+
+  takeTurn(): number {
+    this.lastTurn += 1;
+    return this.lastTurn;
+  }
+
+  isLatestTurn(turn: number): boolean {
+    return turn === this.lastTurn;
+  }
+
+  get documentOnScreen(): number {
+    return this.onScreen;
+  }
+
+  documentArrived(): void {
+    this.onScreen += 1;
+  }
+
+  /**
    * Reset per-document state.
    *
    * `assetsDirConfirmedFor` is **not** among these, on purpose (#51):
@@ -295,6 +330,7 @@ export class AppState {
    * without asking again. See the field's own comment, and R-C5.
    */
   resetDocument(): void {
+    this.documentArrived();
     this.filePath = null;
     this.frontmatter = null;
     this.isFirstSave = true;

@@ -88,8 +88,13 @@ export interface RenameDeps {
 export async function renameDocument(deps: RenameDeps): Promise<void> {
   const { state } = deps;
   const path = state.filePath;
+  // The document this rename is for, read again after each await (#838, D).
+  const screen = state.documentOnScreen;
   const io = await deps.io();
   if (path === null || !io.renameDocument || state.isSaving) return;
+  // A rename takes a number, so an open still in flight does not land under
+  // its dialog or after it (#838, B).
+  state.takeTurn();
 
   const name = await deps.askName(basename(path));
   if (name === null) return;
@@ -103,7 +108,7 @@ export async function renameDocument(deps: RenameDeps): Promise<void> {
   if (!(await deps.readyToRename())) return;
   // Reload or Save As may have moved the document; a rename is of the file
   // the person asked about.
-  if (state.filePath !== path) return;
+  if (state.filePath !== path || state.documentOnScreen !== screen) return;
 
   let newPath: string;
   state.isSaving = true;
@@ -116,6 +121,16 @@ export async function renameDocument(deps: RenameDeps): Promise<void> {
     state.isSaving = false;
   }
   if (newPath === path) return;
+  // Another document came on screen during the native call (#838, D, P5): the
+  // file is renamed all the same, so what describes the file follows it, the
+  // report of the folder, the recent list and the panel; what describes the
+  // document on screen, its path, its title and its links, stays its own.
+  if (state.documentOnScreen !== screen) {
+    deps.renamed?.(path, newPath);
+    if (io.pathsOutliveSession) deps.replaceRecent(path, newPath);
+    await deps.redrawPanel();
+    return;
+  }
 
   state.filePath = newPath;
   deps.renamed?.(path, newPath);
