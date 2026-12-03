@@ -16,7 +16,7 @@
  */
 import { redo, undo, undoDepth } from '@tiptap/pm/history';
 import { TextSelection } from '@tiptap/pm/state';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import shippedPage from '../../index.html?raw';
 import { createEditor, type EditorInstance } from '../editor/setup';
 import { TEMPLATES } from '../templates';
@@ -144,7 +144,7 @@ describe('the count follows the document, by every route that changes it (#844)'
   });
 
   it('another document arriving gives its own count', () => {
-    searchAlpha(1);
+    searchAlpha(3);
     instance.setMarkdown('alpha\n\nalpha\n\nalpha\n\nalpha\n\nalpha');
     expect(highlights()).toBe(5);
     expect(count()).toBe('1 of 5');
@@ -155,7 +155,7 @@ describe('the count follows the document, by every route that changes it (#844)'
     searchAlpha(2);
     instance.setMarkdown(`${THREE} alpha four`);
     expect(highlights()).toBe(4);
-    expect(count()).toBe('2 of 4');
+    expect(count()).toBe('1 of 4');
   });
 
   it('New, an empty document, reads no results', () => {
@@ -177,7 +177,46 @@ describe('the count follows the document, by every route that changes it (#844)'
   });
 });
 
-describe('which match is current after a change (#844)', () => {
+describe('which match is current after a change (#844, owner decision of 2026-12-03)', () => {
+  let scrolls: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    scrolls = vi.fn();
+    Element.prototype.scrollIntoView = scrolls as unknown as Element['scrollIntoView'];
+  });
+  afterEach(() => {
+    // jsdom has no scrollIntoView of its own; the engine asks before calling it.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  /** The place in document order of the highlight drawn as current, from 1. */
+  function currentPlace(): number {
+    const all = Array.from(document.querySelectorAll('#editor-host .search-result'));
+    expect(current()).toHaveLength(1);
+    return all.indexOf(current()[0]) + 1;
+  }
+
+  it('a document arriving makes its first match current, drawn and counted, without scrolling', () => {
+    searchAlpha(3);
+    scrolls.mockClear();
+    instance.setMarkdown('alpha\n\nalpha\n\nalpha\n\nalpha');
+    expect(count()).toBe('1 of 4');
+    expect(currentPlace()).toBe(1);
+    expect(scrolls).not.toHaveBeenCalled();
+    manager.findNext();
+    expect(count()).toBe('2 of 4');
+    // Next does scroll, so the spy above sees a scroll when there is one.
+    expect(scrolls).toHaveBeenCalled();
+  });
+
+  it('after an empty document, the next document starts from its first match', () => {
+    searchAlpha(2);
+    instance.setMarkdown('');
+    expect(count()).toBe('No results');
+    instance.setMarkdown(THREE);
+    expect(count()).toBe('1 of 3');
+    expect(currentPlace()).toBe(1);
+  });
+
   it('the current match keeps its place in the order, as the highlights always did', () => {
     searchAlpha(2);
     typeAtEnd(' alpha');
@@ -188,13 +227,17 @@ describe('which match is current after a change (#844)', () => {
     expect(all.indexOf(current()[0])).toBe(1);
   });
 
-  it('when fewer matches remain than its place, the last one becomes current, drawn and counted', () => {
+  it('when an edit leaves fewer matches than its place, the last one becomes current, drawn and counted, without scrolling', () => {
     searchAlpha(3);
-    instance.setMarkdown('alpha and alpha');
+    scrolls.mockClear();
+    // `alpha three` becomes `alpXha three`: the third match is gone.
+    const at = instance.editor.state.doc.textContent.lastIndexOf('alpha') + 1 + 3;
+    view().dispatch(view().state.tr.insertText('X', at));
     expect(highlights()).toBe(2);
     expect(count()).toBe('2 of 2');
     expect(currentText()).toBe('alpha');
-    expect(current()).toHaveLength(1);
+    expect(currentPlace()).toBe(2);
+    expect(scrolls).not.toHaveBeenCalled();
     // Next wraps to the first, as it does from the last match.
     manager.findNext();
     expect(count()).toBe('1 of 2');

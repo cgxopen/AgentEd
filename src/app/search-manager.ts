@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { isReplacingDocument } from '../editor/document-load';
 import {
   createSearchEngine,
   type SearchEngine,
@@ -138,12 +139,20 @@ export function createSearchManager(deps: SearchManagerDeps): SearchManager {
   // written only by the routes of the panel, so it named matches that were no
   // longer there. A transaction is the one address every route passes, for the
   // reason of #196 in `main.ts`: `update` is not emitted for a document
-  // arriving. The current match keeps its place in the order, as the
-  // highlights always did, and the engine brings it back in range when fewer
-  // matches remain.
+  // arriving.
+  //
+  // **Which match is current after the change** (owner decision of
+  // 2026-12-03 on #844): a document arriving starts from its first match,
+  // since the place of a match in the document before means nothing in this
+  // one; `isReplacingDocument` is true for exactly the transactions of every
+  // route that puts a document on screen, a reload included. Any other change
+  // is an edit of the document the person is in, and the current match keeps
+  // its place in the order, as the highlights always did, brought back in
+  // range by the engine when fewer matches remain.
   editor.on('transaction', ({ transaction }) => {
     if (!transaction.docChanged || !counting) return;
-    engine.keepCurrentInRange();
+    if (isReplacingDocument()) engine.restartAtFirst();
+    else engine.keepCurrentInRange();
     refreshCount();
   });
 

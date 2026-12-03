@@ -188,6 +188,12 @@ export interface SearchEngine {
    * person is typing or reading where they are. Otherwise nothing changes.
    */
   keepCurrentInRange(): void;
+  /**
+   * Make the first match current, without scrolling: for a document that
+   * arrived, where the place of a match in the document before means nothing
+   * (#844, owner decision of 2026-12-03).
+   */
+  restartAtFirst(): void;
   lastQuery(): string;
   lastOptions(): SearchOptions;
 }
@@ -286,6 +292,13 @@ export function createSearchEngine(editor: Editor): SearchEngine {
       // transaction of `goTo`, measured to leave the undo history as it was.
       s.resultIndex = s.results.length - 1;
       editor.view.dispatch(editor.state.tr);
+    },
+    restartAtFirst() {
+      const s = storage();
+      if (!s || s.resultIndex === 0) return;
+      s.resultIndex = 0;
+      // With no match nothing is drawn, and the next change draws from the first.
+      if (s.results.length > 0) editor.view.dispatch(editor.state.tr);
     },
     lastQuery() {
       return lastQuery;
