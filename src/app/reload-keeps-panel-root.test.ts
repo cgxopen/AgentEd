@@ -5,7 +5,9 @@
  * reload is the same document read again, not a document arriving (#387). The
  * reload of `askOnExternalChange` used to pass no root to `openDocumentAtPath`,
  * which set the kept root from that, so the panel moved to the folder of the
- * document: root `/demo` before, `/demo/wiki/concepts` after.
+ * document: root `/demo` before, `/demo/wiki/concepts` after. It now keeps
+ * the root while the document is under it, and clears it otherwise, as before
+ * (owner decision B of 2026-12-03): row 4 is a Save As out of the root.
  *
  * The document actions are the real ones over a real editor, the question is
  * answered by the label a person reads, and the panel is the one `setupSidebar`
@@ -20,7 +22,7 @@ import type { EntryPresence, MarkdownTree, PlatformIO } from '../platform/types'
 import type { SidebarGesture } from '../preferences';
 import { shippedElement } from '../test-support/shipped-markup';
 import { documentReferencesImage } from '../ui/document-badges';
-import { type Sidebar, setupSidebar, type TreeRoot } from '../ui/sidebar';
+import { FOLDER_UNREADABLE, type Sidebar, setupSidebar, type TreeRoot } from '../ui/sidebar';
 import type { AppContext } from './context';
 import { createDocumentActions, type DocumentActions } from './document-actions';
 import {
@@ -44,6 +46,8 @@ let disk: Map<string, string>;
 let roots: string[];
 /** What File, Open hands back next. */
 let picked: string;
+/** What the Save As dialog answers next. */
+let saveAsAnswer: string | null;
 
 const io = {
   canWriteCompanions: async () => true,
@@ -54,7 +58,7 @@ const io = {
   readSnapshot: async (path: string) =>
     disk.has(path) ? { kind: 'file', text: disk.get(path) } : { kind: 'absent' },
   openFile: async () => ({ path: picked, content: disk.get(picked) ?? '' }),
-  pickSavePath: async () => null,
+  pickSavePath: async () => saveAsAnswer,
   entryPresence: async (path: string): Promise<EntryPresence> =>
     path === `${ROOT}/wiki/concepts/assets` || disk.has(path) ? 'present' : 'absent',
   listDir: async (dir: string) =>
@@ -64,8 +68,10 @@ const io = {
   mkdir: async () => {},
   writeBinary: async () => {},
   readBinary: async () => new Uint8Array(),
-  markdownTree: async (_document: string, root: string): Promise<MarkdownTree> => {
+  markdownTree: async (document: string, root: string): Promise<MarkdownTree> => {
     roots.push(root);
+    // As `check_root` of `src-tauri/src/markdown_tree.rs` refuses it.
+    if (!document.startsWith(`${root}/`)) throw new Error('the document is not inside the root');
     const base = `${root}/`;
     return {
       files: [...disk.keys()]
@@ -105,9 +111,11 @@ beforeEach(() => {
     [`${ROOT}/skills/code-review/references/checklist.md`, '# Checklist\n'],
     [AGENTS, '# Agents\n\n![d](assets/diagram.png)\n'],
     [`${ROOT}/wiki/concepts/skills.md`, '# Skills\n'],
+    ['/other/plan.md', '# Plan\n'],
   ]);
   roots = [];
   picked = SKILL;
+  saveAsAnswer = null;
   gesture = null;
   byHand = Promise.resolve();
   document.body.innerHTML = shippedElement(shippedPage, '<aside id="sidebar"');
@@ -257,5 +265,47 @@ describe('#852: a reload after an external change keeps the root of the files pa
     expect(state.sidebarRootFromClick).toBeNull();
     expect(new Set(roots)).toEqual(new Set([`${ROOT}/skills/code-review`]));
     expect(rootDrawn()).toContain('code-review');
+  });
+
+  // The case of the stop report on the issue, both lines of its table (#852,
+  // owner decision B): a Save As out of the root, then a reload.
+  const outside = '/other/copy.md';
+  /** What the panel shows: hidden, the name of its root, or its sentence. */
+  const panel = () =>
+    !sidebar.isVisible()
+      ? 'hidden'
+      : (rootDrawn() ?? document.querySelector('#sidebar')?.textContent?.trim());
+
+  it('row 4, gesture open: after a Save As out of the root, a reload clears the root and reads the folder of the document', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await rootedByClick();
+    saveAsAnswer = outside;
+    await actions.handleSaveAs();
+    await byHand;
+    expect(state.filePath).toBe(outside);
+    expect(state.sidebarRootFromClick).toEqual(MARKDOWN);
+    expect(panel()).toContain(FOLDER_UNREADABLE);
+    roots = [];
+    await reloadAfterExternalChange(outside);
+    await byHand;
+    expect(state.sidebarRootFromClick).toBeNull();
+    expect(new Set(roots)).toEqual(new Set(['/other']));
+    expect(panel()).toContain('other');
+    expect(filesDrawn()).toEqual(['/other/copy.md', '/other/plan.md']);
+  });
+
+  it('row 4, no gesture: after a Save As out of the root, a reload clears the root and the panel stays hidden', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await rootedByClick();
+    gesture = null;
+    saveAsAnswer = outside;
+    await actions.handleSaveAs();
+    await byHand;
+    expect(state.sidebarRootFromClick).toEqual(MARKDOWN);
+    expect(panel()).toBe('hidden');
+    await reloadAfterExternalChange(outside);
+    await byHand;
+    expect(state.sidebarRootFromClick).toBeNull();
+    expect(panel()).toBe('hidden');
   });
 });
