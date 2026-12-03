@@ -173,6 +173,7 @@ describe('the same image inserted twice (#52)', () => {
         images: getAllImages(),
         rootPath: '/doc/notes.md',
         byteOrderMark: false,
+        bodyLead: '',
         lineConventions: DEFAULT_LINE_CONVENTIONS,
       },
       io as never,

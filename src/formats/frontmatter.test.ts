@@ -41,6 +41,7 @@ describe('assembleMarkdown', () => {
       images: [],
       rootPath: 'test.md',
       byteOrderMark: false,
+      bodyLead: '',
       lineConventions: DEFAULT_LINE_CONVENTIONS,
     };
   }

@@ -104,6 +104,7 @@ async function openAndSave(text: string): Promise<Opened> {
   state.frontmatter = loaded.document.frontmatterRaw;
   state.lineConventions = loaded.document.lineConventions;
   state.byteOrderMark = loaded.document.byteOrderMark;
+  state.bodyLead = loaded.document.bodyLead;
   try {
     return {
       metadata: loaded.document.frontmatterRaw,
@@ -189,9 +190,10 @@ describe('an empty metadata block is a block (#304, half two)', () => {
     expectSettled(cycles);
   });
 
-  it('with a blank line below it, only that blank line goes, as R-C2 records', async () => {
-    const cycles = await threeCycles('---\n\n---\n\n# Notes\n\nSome text.\n');
-    expect(cycles[0].written).toBe('---\n\n---\n# Notes\n\nSome text.\n');
+  it('with a blank line below it, the blank line is kept, as R-C2 records since #841', async () => {
+    const source = '---\n\n---\n\n# Notes\n\nSome text.\n';
+    const cycles = await threeCycles(source);
+    expect(cycles[0].written).toBe(source);
     expect(cycles[1].panel).toBe(true);
     expectSettled(cycles);
   });
@@ -303,10 +305,13 @@ describe('a document that opens with a rule is read back as that document (#304,
 describe('what #304 does not reach, pinned so that a change to it is announced', () => {
   it('a file already on disk spelled --- … --- is still read as metadata', async () => {
     // The written limitation. `gray-matter` and remark read it the same way.
-    const cycles = await threeCycles('---\n\nWords\n\n---\n\nAfter\n');
+    // The blank line below the second rule is kept since #841, as it is under
+    // any block, so the file is written back as it was.
+    const source = '---\n\nWords\n\n---\n\nAfter\n';
+    const cycles = await threeCycles(source);
     expect(cycles[0].metadata).toBe('\nWords\n');
     expect(cycles[0].nodes).toEqual(['paragraph:After']);
-    expect(cycles[0].written).toBe('---\n\nWords\n\n---\nAfter\n');
+    expect(cycles[0].written).toBe(source);
     expectSettled(cycles);
   });
 
@@ -415,18 +420,6 @@ describe('a horizontal rule keeps the spelling of its file (#744)', () => {
 /** The same text with its line endings as `\r\n`. */
 const crlf = (text: string) => text.replace(/\n/g, '\r\n');
 
-/**
- * What a real block's unedited save writes: the source, less the one blank
- * line R-C2 records as lost directly below the block (#84).
- */
-function expectedBytes(source: string, metadata: string): string {
-  const eol = source.includes('\r\n') ? '\r\n' : '\n';
-  const block = `---${eol}${metadata.replace(/\n/g, eol)}${eol}---${eol}`;
-  if (!source.startsWith(block)) throw new Error('the fixture does not open with its block');
-  const rest = source.slice(block.length);
-  return block + (rest.startsWith(eol) ? rest.slice(eol.length) : rest);
-}
-
 const REAL_BLOCKS: ReadonlyArray<readonly [string, string, string]> = [
   ['one key', '---\ntitle: Notes\n---\n\n# Notes\n', 'title: Notes'],
   [
@@ -489,7 +482,9 @@ describe('a real metadata block is read, shown and written back (#304, the regre
     // line conventions live (#79).
     expect(first.metadata).not.toContain('\r');
     expect(first.panel).toBe(true);
-    expect(first.written).toBe(expectedBytes(source, metadata));
+    // The source, the blank line under the block included, as R-C2 records
+    // since #841.
+    expect(first.written).toBe(source);
     expectSettled(cycles);
   });
 
@@ -509,7 +504,7 @@ describe('a real metadata block is read, shown and written back (#304, the regre
       const eol = source.includes('\r\n') ? '\r\n' : '\n';
       expect(
         first.written.startsWith(
-          `---${eol}${metadata.replace(/\n/g, eol)}${eol}---${eol}# Untitled`,
+          `---${eol}${metadata.replace(/\n/g, eol)}${eol}---${eol}${eol}# Untitled`,
         ),
       ).toBe(true);
       expectSettled(cycles);

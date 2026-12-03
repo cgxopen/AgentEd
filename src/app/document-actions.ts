@@ -1,5 +1,5 @@
 import { clearImages } from '../editor/image-registry';
-import { splitFrontmatter } from '../formats/frontmatter';
+import { splitFrontmatter, takeBodyLead } from '../formats/frontmatter';
 import { detectExternalChange, parseDocument, saveDocument } from '../formats/index';
 import { HELP_TITLES, type HelpId, helpMarkdown } from '../help/index';
 import { NotUtf8Error } from '../platform/decode';
@@ -366,10 +366,14 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     clearDocumentForReplacement();
     ctx.sidebar.hide();
 
-    const { raw, body } = splitFrontmatter(template.body);
-    ctx.state.frontmatter = raw;
+    const split = splitFrontmatter(template.body);
+    ctx.state.frontmatter = split.raw;
+    // The seed is written as it spells it, the text under its block included
+    // (#841, owner decision of 2026-12-03).
+    const under = takeBodyLead(template.body, split);
+    ctx.state.bodyLead = under.lead;
 
-    ctx.setMarkdown(body);
+    ctx.setMarkdown(under.body);
     ctx.frontmatterPanel.refresh();
     ctx.frontmatterPanel.setVisible(shouldShowFrontmatterPanel(ctx.state));
     ctx.statusbar.refresh();

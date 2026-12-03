@@ -299,6 +299,7 @@ describe('#148 — a document the granted folder cannot reach', () => {
         ],
         rootPath: s.state.filePath ?? '',
         byteOrderMark: false,
+        bodyLead: '',
         lineConventions: DEFAULT_LINE_CONVENTIONS,
       },
       io,
