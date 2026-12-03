@@ -1,7 +1,7 @@
 import { type LoadResult, loadDocument } from '../formats/index';
 import { OpenCutError } from '../formats/types';
 import { getPlatformIO } from '../platform/index';
-import { dirname } from '../platform/paths';
+import { dirname, isPathInsideRoot } from '../platform/paths';
 import { recordRecentFile, saveLastOpenedFolder } from '../preferences';
 import type { TreeRoot } from '../ui/sidebar';
 import type { AppContext } from './context';
@@ -56,6 +56,21 @@ export interface LoadOptions {
   readonly redraw?: SidebarRedraw;
   /** Given by the routes that passed the question about unsaved changes. */
   readonly gate?: GateMark;
+}
+
+/**
+ * The root a click kept, as a reload of `path` leaves it (#852, owner decision
+ * B of 2026-12-03): kept while the document is under it, cleared otherwise, as
+ * an open with no root clears it. A Save As to a file outside the root is what
+ * takes the document out of it.
+ *
+ * **Under the root means what `isPathInsideRoot` says**, the check a click in
+ * the tree (`sidebar-click.ts`) and a relative link followed
+ * (`relative-link.ts`) pass before they hand the root on to be kept. A reload
+ * asks the same function, so it keeps the root in the cases they keep it.
+ */
+function rootKeptOnReload(kept: TreeRoot | null, path: string): TreeRoot | null {
+  return kept !== null && isPathInsideRoot(path, kept.path) ? kept : null;
 }
 
 /** Keep what the editor holds now, as the question was just passed. */
@@ -147,7 +162,8 @@ export function createOpenDocumentAtPath(
         releaseStaged(prepared.display);
         return;
       }
-      applyPreparedDocument(prepared, ctx, options.redraw === 'same-document' ? 'reload' : 'open');
+      const reload = options.redraw === 'same-document';
+      applyPreparedDocument(prepared, ctx, reload ? 'reload' : 'open');
 
       const folder = dirname(path);
       if (folder.length > 0) saveLastOpenedFolder(folder);
@@ -155,7 +171,13 @@ export function createOpenDocumentAtPath(
       // whole of which opens enter the recent list (#381).
       if (io.pathsOutliveSession) recordRecentFile(path);
 
-      ctx.state.sidebarRootFromClick = options.sidebarRoot ?? null;
+      // A reload is the same document read again, not an arrival (#387), so
+      // the root a click kept stays where the person asked it to be while the
+      // document is under it (#852). Every open sets it from what its caller
+      // passed, as before (#178).
+      ctx.state.sidebarRootFromClick = reload
+        ? rootKeptOnReload(ctx.state.sidebarRootFromClick, path)
+        : (options.sidebarRoot ?? null);
       await ctx.refreshSidebar(options.redraw ?? 'document-arrived');
       ctx.updateCloseEnabled();
     } catch (e) {
