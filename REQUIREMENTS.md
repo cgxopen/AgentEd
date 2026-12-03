@@ -7,9 +7,9 @@
 
 ## 1. Product statement
 
-AgentEd is an **easy-to-use visual Markdown editor**. Open any `.md` file and edit it the way you'd expect in 2026 — no syntax in your face, no vault, no account, no cloud. A small, fast, native binary that respects your files and never claims ownership of your folders.
+AgentEd is an **easy-to-use visual Markdown editor**, made first for the Markdown people write for AI models: instructions, skills among them, and knowledge files. Open any `.md` file and edit it the way you'd expect in 2026 — no syntax in your face, no vault, no account, no cloud. A small, fast, native binary that respects your files and never claims ownership of your folders.
 
-Quietly, in the background, AgentEd also acknowledges that a growing share of markdown is read by AI models before it is read by people — and offers lightweight instrumentation for that: a live token count.
+What it adds for those files is light and stays out of the way: the metadata block of a file, the links between the files of a folder, followed and checked, and a live token estimate. AgentEd holds no AI model and makes no network call of its own (Q3).
 
 **Priority order when requirements conflict**: (1) ease of use → (2) speed & lightness → (3) AI-era instrumentation.
 
@@ -113,7 +113,7 @@ Removal is **physical** — the code is deleted from this repository, and the pr
 
 ## 5. Non-goals
 
-Not a note-taking or knowledge-management app, not a wiki, not a word processor, not a code editor, not a prompt playground. No vault, no plugin ecosystem, no graph view, no wiki-links, no cloud, no account, no telemetry.
+AgentEd edits Markdown files by hand: AI instructions first, skills among them, then knowledge files and everyday notes, and it keeps no knowledge base of its own. It serves for notes and for a wiki kept as plain files without setting out to be a note-taking app or a wiki, and it is not a word processor, not a code editor, not a prompt playground. No vault, no plugin ecosystem, no graph view, no wiki-links, no cloud, no account, no telemetry.
 
 ## 6. Quality requirements
 
