@@ -466,9 +466,21 @@ function readMarkdownTree(
  */
 export type SidebarRedraw = 'document-arrived' | 'same-document';
 
-/** Draw a tree answer; the one draw both routes share. */
-function drawTree(sidebar: Sidebar, view: Extract<SidebarView, { kind: 'tree' }>): void {
-  sidebar.showTree(view.nodes, view.rootName, view.rootPath, view.opensNonMarkdown, view.markdown);
+/**
+ * Draw a tree answer; the one draw both routes share. A redraw of the document
+ * on screen says so to a markdown tree (#846, owner decision A), so over the
+ * same root the panel does not open the `assets` folder of the document again.
+ */
+function drawTree(
+  sidebar: Sidebar,
+  view: Extract<SidebarView, { kind: 'tree' }>,
+  redraw: SidebarRedraw = 'document-arrived',
+): void {
+  const markdown =
+    view.markdown && redraw === 'same-document'
+      ? { ...view.markdown, sameDocument: true }
+      : view.markdown;
+  sidebar.showTree(view.nodes, view.rootName, view.rootPath, view.opensNonMarkdown, markdown);
 }
 
 /**
@@ -582,7 +594,7 @@ export async function refreshSidebar(
   const ticket = sidebar.beginSwitch();
   const view = await resolveSidebarView(state, io, asked);
   if (!sidebar.isLatest(ticket)) return;
-  if (view.kind === 'tree') drawTree(sidebar, view);
+  if (view.kind === 'tree') drawTree(sidebar, view, redraw);
   else if (view.kind === 'offer') sidebar.showAccessOffer();
   else if (keptOpen && view.kind === 'nothing') sidebar.showNothingRelated();
   else if (keptOpen) sidebar.showUnreadable();
