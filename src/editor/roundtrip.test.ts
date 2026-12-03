@@ -1583,6 +1583,7 @@ async function openAndSaveUnedited(text: string): Promise<string> {
   state.filePath = DOCUMENT_PATH;
   state.frontmatter = loaded.document.frontmatterRaw;
   state.lineConventions = loaded.document.lineConventions;
+  state.bodyLead = loaded.document.bodyLead;
 
   const result = await saveMarkdown(buildDocument(state, editor.getMarkdown), io);
   editor.destroy();
@@ -1825,31 +1826,10 @@ interface RegionRule {
 
 const REGION_RULES: readonly RegionRule[] = [
   {
-    // The blank line between the metadata block and the document is not kept:
-    // `splitFrontmatter` hands the body its leading newline, the editor has no
-    // node for a leading blank line, and `assembleMarkdown` writes the closing
-    // `---` with a single newline after it.
-    //
-    // Measured in #84, in `src/templates/blank-frontmatter.md`, and folded into
-    // R-C2's blank-line exception rather than given a bullet of its own: it is
-    // the same cause as the trailing run at the other end of the document —
-    // the editor has no node for a blank line.
-    //
-    // Claimed only immediately below the closing `---` of a block that opens
-    // the file, so a blank line lost anywhere else still fails.
-    name: 'the blank line after the metadata block',
-    claims: (region, sourceLines) =>
-      region.added.length === 0 &&
-      region.removed.length === 1 &&
-      region.removed[0] === '' &&
-      sourceLines[0] === '---' &&
-      sourceLines[region.at - 1] === '---',
-  },
-  {
     // A run of two or more blank lines between two blocks comes back as one
     // (#424). The editor has no node for a blank line, so the run is gone
-    // before the text is assembled — the same cause as the two rules above and
-    // as the blank line under a metadata block, recorded in R-C2 beside them.
+    // before the text is assembled — the same cause as the two rules above,
+    // recorded in R-C2 beside them.
     //
     // **Positioned, and narrowly.** It claims only a region in which every
     // removed line is empty and **one blank line survived immediately above

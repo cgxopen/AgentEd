@@ -2,7 +2,7 @@ import { findOpenCut } from '../editor/markdown/open-cut';
 import { decodePercentEscapes, dirname, joinPath } from '../platform/paths';
 import type { PlatformIO } from '../platform/types';
 import { applyByteOrderMark, hasByteOrderMark, stripByteOrderMark } from './byte-order-mark';
-import { assembleMarkdown, splitFrontmatter } from './frontmatter';
+import { assembleMarkdown, splitFrontmatter, takeBodyLead } from './frontmatter';
 import { applyLineConventions, detectLineConventions } from './line-conventions';
 import { type MarkdownDocument, OpenCutError } from './types';
 
@@ -46,7 +46,8 @@ export function parseMarkdown(text: string, path: string): LoadResult {
   // metadata block `splitFrontmatter` would not recognise (#259).
   const mark = hasByteOrderMark(text);
   const withoutMark = stripByteOrderMark(text);
-  const { raw, body } = splitFrontmatter(withoutMark);
+  const split = splitFrontmatter(withoutMark);
+  const { raw, body } = split;
   // Refused here, with the UTF-8 refusal one step before it, because nothing
   // has changed yet (#455): a refusal after the open began would leave the
   // document that was open under this path, where a save writes it over this
@@ -57,11 +58,15 @@ export function parseMarkdown(text: string, path: string): LoadResult {
     const above = withoutMark.slice(0, withoutMark.length - body.length);
     throw new OpenCutError(path, (above.match(/\n/g) ?? []).length + cut.line, cut.kind);
   }
+  // What stands under the metadata block is the file's, not the editor's
+  // (#841): it comes off the body here, and the save puts it back.
+  const under = takeBodyLead(withoutMark, split);
   return {
     document: {
       byteOrderMark: mark,
       frontmatterRaw: raw,
-      markdownBody: body,
+      markdownBody: under.body,
+      bodyLead: under.lead,
       images: [],
       rootPath: path,
       // Read from the whole text before the metadata split, because this

@@ -227,6 +227,7 @@ async function save(): Promise<unknown> {
       images: getAllImages(),
       rootPath: state.filePath as string,
       byteOrderMark: false,
+      bodyLead: '',
       lineConventions: DEFAULT_LINE_CONVENTIONS,
     },
     currentIO,

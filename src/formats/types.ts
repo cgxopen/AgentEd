@@ -32,6 +32,16 @@ export interface MarkdownDocument {
    */
   byteOrderMark: boolean;
   /**
+   * What stood between the closing `---` of the metadata block and the
+   * first line of the document when it was read (#841): blank lines, and
+   * lines of spaces or tabs, exactly as the file spelled them, with `\n`
+   * endings; `''` when nothing did or there is no block. Written back
+   * between the fence and the body, with the line endings of the file.
+   * Required for the reason the two properties beside it are: an omission
+   * would not fail, it would silently drop a line of the user's file.
+   */
+  bodyLead: string;
+  /**
    * How the text is written back: line terminator and final newline
    * (#79). Required rather than optional, because a document built
    * without them is the half-wired caller this repository refuses to

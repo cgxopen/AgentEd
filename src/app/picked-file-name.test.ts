@@ -175,6 +175,7 @@ async function insertAndSave(documentPath: string): Promise<void> {
       images: getAllImages(),
       rootPath: documentPath,
       byteOrderMark: false,
+      bodyLead: '',
       lineConventions: DEFAULT_LINE_CONVENTIONS,
     },
     io,

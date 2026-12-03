@@ -16,6 +16,7 @@ export function buildDocument(state: AppState, getMarkdown: () => string): Markd
     images: getAllImages(),
     rootPath: state.filePath ?? 'untitled.md',
     byteOrderMark: state.byteOrderMark,
+    bodyLead: state.bodyLead,
     lineConventions: state.lineConventions,
   };
 }
@@ -76,6 +77,8 @@ export function applyPreparedDocument(
   // The file's own byte order mark, read on open and put back on every
   // save afterwards (#259) - the same shape, one property over.
   ctx.state.byteOrderMark = document.byteOrderMark;
+  // What stood under its metadata block, put back at every save (#841).
+  ctx.state.bodyLead = document.bodyLead;
   ctx.state.frontmatter = document.frontmatterRaw;
   ctx.state.isFirstSave = false;
 

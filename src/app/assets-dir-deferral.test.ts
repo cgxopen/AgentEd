@@ -158,6 +158,7 @@ describe('#14 — an image in a document that was never saved', () => {
         images: getAllImages(),
         rootPath: state.filePath!,
         byteOrderMark: false,
+        bodyLead: '',
         lineConventions: DEFAULT_LINE_CONVENTIONS,
       },
       io,

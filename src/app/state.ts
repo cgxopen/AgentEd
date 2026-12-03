@@ -105,6 +105,16 @@ export class AppState {
    */
   byteOrderMark = false;
 
+  /**
+   * What stood between the closing `---` of the document's metadata block
+   * and its first line when it was read (#841), with `\n` endings. Beside
+   * the byte order mark and for the same reason: a property of the file
+   * that the editor never holds, carried so that saving puts it back. `''`
+   * for a document never read from disk, except one seeded from a template,
+   * which takes its seed's. Not cleared by Save As, as the line conventions.
+   */
+  bodyLead = '';
+
   lineConventions: LineConventions = DEFAULT_LINE_CONVENTIONS;
 
   /**
@@ -336,6 +346,7 @@ export class AppState {
     this.isFirstSave = true;
     this.knownDiskText = null;
     this.byteOrderMark = false;
+    this.bodyLead = '';
     this.lineConventions = DEFAULT_LINE_CONVENTIONS;
     this.destinationCueShown = false;
     // There is no document, so there is no panel and no root it kept.

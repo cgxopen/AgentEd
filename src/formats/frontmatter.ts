@@ -17,7 +17,46 @@ const RULE_THAT_OPENS_NO_BLOCK = '***';
  */
 export function assembleMarkdown(document: MarkdownDocument): string {
   if (document.frontmatterRaw === null) return bodyThatOpensNoBlock(document.markdownBody);
-  return `---\n${document.frontmatterRaw}\n---\n${document.markdownBody}`;
+  // **Where the two ends meet, the end wins** (#841, R-C2): under a block whose
+  // body is gone, nothing is put back, and the final newline stands alone.
+  const lead = holdsText(document.markdownBody) ? document.bodyLead : '';
+  return `---\n${document.frontmatterRaw}\n---\n${lead}${document.markdownBody}`;
+}
+
+/** Whether `text` holds anything but blank lines. */
+function holdsText(text: string): boolean {
+  return /[^ \t\r\n]/.test(text);
+}
+
+/**
+ * Take what stands between the closing `---` of a metadata block and the
+ * first line of the document off the body (#841): the blank lines there, and
+ * lines of spaces or tabs, exactly as `text` spells them, with `\n` endings.
+ *
+ * **The editor has no node for a blank line**, so a body handed to it with
+ * this text at its start came back without it, and every untouched save of a
+ * file with a blank line under its block lost that line. Taken off here, it
+ * is a property of the document, beside its line endings and its byte order
+ * mark, and `assembleMarkdown` puts it back at every save, whatever was
+ * edited. The body handed on starts at its first line, so the route that
+ * never meets the editor writes the text once, not twice.
+ *
+ * `split` is what `splitFrontmatter` answered for `text`; the reading of the
+ * block is not asked again. Nothing is taken where there is no block, where
+ * the body does not start on a line of its own, or where only blank lines
+ * follow the block: the end of the document wins there, as it did before.
+ */
+export function takeBodyLead(
+  text: string,
+  split: { readonly raw: string | null; readonly body: string },
+): { lead: string; body: string } {
+  const { raw, body } = split;
+  const none = { lead: '', body };
+  if (raw === null || text.charAt(text.length - body.length - 1) !== '\n') return none;
+  const lead = (body.match(/^(?:[ \t]*\r?\n)*/) as RegExpMatchArray)[0];
+  const rest = body.slice(lead.length);
+  if (lead === '' || !holdsText(rest)) return none;
+  return { lead: lead.replace(/\r\n/g, '\n'), body: rest };
 }
 
 /**
