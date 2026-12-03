@@ -171,7 +171,7 @@ state.markSaved(state.frontmatter);
 // docActions.
 let linkDialog!: LinkDialog;
 let imageDescription!: { readonly onImageDescription: () => void };
-ctx.statusbar = setupStatusbar(editor);
+ctx.statusbar = setupStatusbar(editor, state);
 setupSpellcheckToggle(state);
 const floatingToolbar = setupToolbar(editor, {
   onLink: () => linkDialog.open(),

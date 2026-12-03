@@ -405,8 +405,8 @@ describe('what the break must not change (#571, the regression half)', () => {
   it('words and tokens read the break as a space', () => {
     const editor = editorWith(WRAPPED);
     expect(editor.editor.state.doc.textContent).toBe('one two three four');
-    expect(countDocument(editor.editor.state.doc.textContent)).toEqual(
-      countDocument('one two three four'),
+    expect(countDocument(editor.editor.state.doc, null)).toEqual(
+      countDocument(editorWith('one two three four').editor.state.doc, null),
     );
   });
 });
