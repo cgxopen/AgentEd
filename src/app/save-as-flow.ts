@@ -17,9 +17,13 @@ import type { AppContext } from './context';
  */
 export function createRequestSaveAs(ctx: AppContext): () => Promise<string | null> {
   return async function requestSaveAs(): Promise<string | null> {
+    // The picker is awaited: a document that came on screen meanwhile, the
+    // file association can hand one in under it, is not the one this was
+    // asked for, and nothing is moved or written for it (#838, D).
+    const screen = ctx.state.documentOnScreen;
     const io = await getPlatformIO();
     const path = await io.pickSavePath('Markdown', ['md']);
-    if (!path) return null;
+    if (!path || ctx.state.documentOnScreen !== screen) return null;
     ctx.state.filePath = path;
     // The document now points at a file this session never read. Whatever
     // AgentEd knew about the previous path says nothing about this one, and

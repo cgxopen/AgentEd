@@ -1,13 +1,6 @@
 import { clearImages } from '../editor/image-registry';
 import { splitFrontmatter } from '../formats/frontmatter';
-import {
-  detectExternalChange,
-  type LoadResult,
-  loadDocument,
-  parseDocument,
-  saveDocument,
-} from '../formats/index';
-import { OpenCutError } from '../formats/types';
+import { detectExternalChange, parseDocument, saveDocument } from '../formats/index';
 import { HELP_TITLES, type HelpId, helpMarkdown } from '../help/index';
 import { NotUtf8Error } from '../platform/decode';
 import { getPlatformIO } from '../platform/index';
@@ -20,12 +13,12 @@ import type { TreeRoot } from '../ui/sidebar';
 import { showToast } from '../ui/toast';
 import type { AppContext } from './context';
 import { createDiscardGate } from './discard-gate';
-import { applyLoadedDocument, buildDocument } from './editor-document';
+import { createOpenDocumentAtPath, markGate } from './document-open';
+import { buildDocument } from './editor-document';
 import { askAboutExternalChange, type ExternalChangeChoice } from './external-change-prompt';
 import { OPEN_FAILED_TITLE, openFailedMessage, recentFileGoneMessage } from './open-failure';
 import { createRequestSaveAs } from './save-as-flow';
 import { SAVE_FAILED_TITLE, saveFailedMessage, saveFailureCause } from './save-failure';
-import type { SidebarRedraw } from './sidebar-sync';
 
 export interface DocumentActions {
   handleNew(): Promise<void>;
@@ -75,44 +68,13 @@ export interface DocumentActions {
   confirmWindowClose(): Promise<boolean>;
 }
 
-/**
- * How a failed load is reported. Grouped because the loader now also
- * takes the document's text — see `preloaded` — and four positional
- * arguments, three of them optional, is the shape a wrong one slips
- * into.
- */
-interface LoadFailureReport {
-  /**
-   * The paragraph the user reads, or a function of the rejection that
-   * chooses one (#173).
-   *
-   * A function because the message is composed **before** the load runs
-   * and the state it describes is only known **after** it fails. Every
-   * caller that has one sentence for every outcome passes the string it
-   * always passed.
-   */
-  readonly label: string | ((error: unknown) => string);
-  readonly title?: string;
-  readonly detail?: 'append' | 'omit';
-}
-
-/** The optional halves of a load, grouped for the reason above. */
-interface LoadOptions {
-  /** The document's text, already read. See `openDocumentAtPath`. */
-  readonly preloaded?: LoadResult;
-  /** The sidebar listing root this open came from (#178). */
-  readonly sidebarRoot?: TreeRoot;
-  /**
-   * `same-document` for a reload of the document already on screen, which
-   * does not ask for the panel (#387); every open is a document arriving.
-   */
-  readonly redraw?: SidebarRedraw;
-}
-
 export function createDocumentActions(ctx: AppContext): DocumentActions {
   const requestSaveAs = createRequestSaveAs(ctx);
 
   function clearDocumentForReplacement(): void {
+    // New, New from Template and Close take a number, so an open still in
+    // flight does not land after them (#838, B).
+    ctx.state.takeTurn();
     ctx.state.resetDocument();
     ctx.setFilename(null);
     // The empty document arrives by the same route every other document
@@ -132,79 +94,11 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     ctx.state.markSaved(ctx.state.frontmatter);
   }
 
-  /**
-   * Put the document at `path` into the editor, with everything that
-   * hangs off it: the last opened folder, the sidebar, the close state.
-   *
-   * `preloaded` is the document's text already read, which is what File
-   * → Open has: the platform read the file from the handle the user
-   * picked before it answered (#141). Given it, nothing here reads the
-   * file again — the lookup by name that this replaces is the one that
-   * could reach a different file on the web.
-   *
-   * **This is the one place the kept sidebar root is written** (#178),
-   * because this function is exactly the set of *a document arrived at a
-   * path* events: File → Open, the sidebar, the file association and a
-   * reload after an external change all pass through here and nothing
-   * else does. `options.sidebarRoot` is given
-   * only by the sidebar, so every other route clears the value and
-   * re-derives the root. A save is deliberately **not** one of these
-   * events — `handleSave` refreshes the panel without coming through
-   * here — so Ctrl+S on a document opened from the tree does not
-   * dissolve the tree.
-   *
-   * Written **after** `applyLoadedDocument`, not before the read: a load that
-   * throws leaves the document, `filePath` and the R-C14 baseline
-   * exactly as the user had them — the sentence the `catch` below rests
-   * on — and the panel is one more thing that must still be theirs. An
-   * open that failed would otherwise arm the panel to vanish on the next
-   * save, having changed nothing the user can see.
-   */
-  async function openDocumentAtPath(
-    path: string,
-    failure: LoadFailureReport,
-    options: LoadOptions = {},
-  ): Promise<void> {
-    const io = await getPlatformIO();
-    try {
-      const loaded = options.preloaded ?? (await loadDocument(path, io));
-      await applyLoadedDocument(loaded, path, ctx, io);
-
-      const folder = dirname(path);
-      if (folder.length > 0) saveLastOpenedFolder(folder);
-      // Every route that opens a document ends here, so this one line is the
-      // whole of which opens enter the recent list (#381).
-      if (io.pathsOutliveSession) recordRecentFile(path);
-
-      ctx.state.sidebarRootFromClick = options.sidebarRoot ?? null;
-      await ctx.refreshSidebar(options.redraw ?? 'document-arrived');
-      ctx.updateCloseEnabled();
-    } catch (e) {
-      // **Where the read happens here**, nothing above this line has
-      // touched the document: `loadDocument` throws before `applyLoadedDocument`
-      // runs, and this path never clears the editor. So the editor,
-      // `filePath` and the R-C14 baseline are all still the ones the
-      // user had — which is what `openFailedMessage` is allowed to say
-      // in as many words (#127).
-      //
-      // **Where `preloaded` was given**, that read is already behind us
-      // and only `applyLoadedDocument` and the state it syncs are left, so a
-      // failure here has replaced part of the document. That is why File
-      // → Open does not pass `openFailedMessage`: its last sentence
-      // would be false on the only failure that route can still reach
-      // (#141). It reports the mechanism instead, which is the useful
-      // thing to show for a fault with no user action behind it.
-      // A file refused for what its text would do (#455) reads the same
-      // words on every route, the reload of R-C14 included: the refusal is
-      // made at read, so the sentence that nothing changed is true here.
-      if (e instanceof OpenCutError) {
-        await ctx.reporter.dialog(openFailedMessage(path, e), e, OPEN_FAILED_TITLE, 'omit');
-        return;
-      }
-      const label = typeof failure.label === 'function' ? failure.label(e) : failure.label;
-      await ctx.reporter.dialog(label, e, failure.title, failure.detail);
-    }
-  }
+  // The open route, in a module of its own since #838 rewrote it. Its
+  // question about unsaved changes at the landing is the gate below.
+  const openDocumentAtPath = createOpenDocumentAtPath(ctx, (action) =>
+    discardCurrentDocument(action),
+  );
 
   /**
    * Tell the user the document was saved but its images were not. Modal
@@ -287,7 +181,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
    * body, plus the frontmatter block only if the document already has
    * one. Nothing is ever injected on save.
    */
-  async function persistDocument(): Promise<boolean> {
+  async function persistDocument(screen: number): Promise<boolean> {
     const io = await getPlatformIO();
 
     // Before the document is built, not after: the answer to the question
@@ -295,6 +189,10 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     // the path it will be written to.
     const target = ctx.state.filePath;
     if (target !== null && (await resolveExternalChange(io, target)) === 'stop') return false;
+    // `screen` is the document this save was asked for. One that came on
+    // screen during the awaits above was not looked at and was not asked to
+    // be saved: nothing is written for either (#838, D).
+    if (ctx.state.documentOnScreen !== screen) return false;
 
     const document = buildDocument(ctx.state, ctx.getMarkdown);
     // Read in the same synchronous step as the serialization above, so it is
@@ -346,6 +244,14 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
       return false;
     }
 
+    // The document left during the write: what follows describes the
+    // document on screen and is not written into another one (#838, D). An
+    // image failure has no document left to keep modified, and goes to the
+    // console.
+    if (ctx.state.documentOnScreen !== screen) {
+      if (result.assetsError) console.error('[save] images not written:', result.assetsError);
+      return false;
+    }
     ctx.state.isFirstSave = false;
     // The `.md` is on disk and this is exactly what went into it, so it
     // is what the next save compares against (R-C14). Recorded before
@@ -387,13 +293,13 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     // user sees the picker never appear. handleSaveAs manages the flag
     // for that branch.
     if (!ctx.state.filePath) {
-      await handleSaveAs();
+      await saveAs(false);
       return;
     }
     ctx.state.isSaving = true;
     try {
       // A save that wrote is the second moment the links are checked (#729).
-      if (await persistDocument()) ctx.checkLinks?.();
+      if (await persistDocument(ctx.state.documentOnScreen)) ctx.checkLinks?.();
       // A save is not an act that asks for the panel (#387, owner decision).
       await ctx.refreshSidebar('same-document');
     } finally {
@@ -401,15 +307,23 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     }
   }
 
-  async function handleSaveAs(): Promise<void> {
+  /**
+   * Save As takes a number, so an open still in flight does not land after
+   * it (#838, B); a Save that goes through the picker for a document with no
+   * file does not, being a Save: the one asked at the landing of an open
+   * would otherwise drop the open it was asked for.
+   */
+  async function saveAs(takesTurn: boolean): Promise<void> {
     if (ctx.state.isSaving) return;
+    if (takesTurn) ctx.state.takeTurn();
+    const screen = ctx.state.documentOnScreen;
     ctx.state.isSaving = true;
     try {
       const path = await requestSaveAs();
       if (!path) return;
       // A document written under a new name is one the person now has, so it
       // enters the recent list as an open does (#381, owner decision).
-      if (await persistDocument()) {
+      if (await persistDocument(screen)) {
         ctx.checkLinks?.();
         if ((await getPlatformIO()).pathsOutliveSession) recordRecentFile(path);
       }
@@ -419,6 +333,8 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
       ctx.state.isSaving = false;
     }
   }
+
+  const handleSaveAs = () => saveAs(true);
 
   const discardCurrentDocument = createDiscardGate(ctx, handleSave);
 
@@ -507,6 +423,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
 
   async function handleOpen(): Promise<void> {
     if (!(await discardCurrentDocument('open'))) return;
+    const gate = markGate(ctx.state);
 
     const io = await getPlatformIO();
     let result: Awaited<ReturnType<typeof io.openFile>>;
@@ -543,7 +460,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     await openDocumentAtPath(
       result.path,
       { label: `Failed to open document: ${result.path}` },
-      { preloaded },
+      { preloaded, gate },
     );
   }
 
@@ -572,7 +489,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
         title: OPEN_FAILED_TITLE,
         detail: 'omit',
       },
-      { sidebarRoot },
+      { sidebarRoot, gate: markGate(ctx.state) },
     );
   }
 

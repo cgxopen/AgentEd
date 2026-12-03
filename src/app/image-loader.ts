@@ -1,5 +1,5 @@
 import { displayMimeFromName, registerImage } from '../editor/image-registry';
-import type { MarkdownDocument } from '../formats/types';
+import type { DocumentImage, MarkdownDocument } from '../formats/types';
 import { decodePercentEscapes, dirname, joinPath } from '../platform/paths';
 import type { PlatformIO } from '../platform/types';
 
@@ -70,15 +70,50 @@ export async function prepareMarkdownForDisplay(
   document: MarkdownDocument,
   io: PlatformIO,
 ): Promise<string> {
+  const staged = await stageMarkdownForDisplay(document, io);
+  registerStaged(staged);
+  return staged.body;
+}
+
+/**
+ * A body made ready to show and the images it names, read and given their
+ * blob URLs, **not registered** (#838, A). The open route registers them in
+ * the one synchronous step that puts the document on screen, so the registry
+ * holds the images of the document on screen and no other while the reads
+ * of the next one are awaited: a save in that window writes only its own.
+ */
+export interface StagedDisplay {
+  readonly body: string;
+  readonly images: ReadonlyArray<readonly [string, DocumentImage]>;
+}
+
+/** `prepareMarkdownForDisplay` with the registering left to the caller. */
+export async function stageMarkdownForDisplay(
+  document: MarkdownDocument,
+  io: PlatformIO,
+): Promise<StagedDisplay> {
   return resolveFilesystemImages(document.markdownBody, document.rootPath, io);
+}
+
+/** Register the staged images, as the document they belong to lands. */
+export function registerStaged(staged: StagedDisplay): void {
+  for (const [url, image] of staged.images) registerImage(url, image);
+}
+
+/** Let go of the blob URLs of a document that will not land (#838, B, E). */
+export function releaseStaged(staged: StagedDisplay): void {
+  for (const [url] of staged.images) {
+    if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+  }
 }
 
 async function resolveFilesystemImages(
   md: string,
   docPath: string,
   io: PlatformIO,
-): Promise<string> {
-  if (!md) return md;
+): Promise<StagedDisplay> {
+  const images: Array<readonly [string, DocumentImage]> = [];
+  if (!md) return { body: md, images };
 
   // **Can this session reach the files beside the document** (#187).
   //
@@ -107,7 +142,7 @@ async function resolveFilesystemImages(
   // (#184). Owner decision of 2026-08-30: nothing is said here, because
   // the answer is one panel away and a second notice per document is
   // what R-C5 refuses.
-  if (!(await io.canWriteCompanions(docPath))) return md;
+  if (!(await io.canWriteCompanions(docPath))) return { body: md, images };
 
   // Empty on the web for a document at the root of the grant, and
   // `joinPath` drops the empty segment — so `assets/img.png` resolves
@@ -135,7 +170,7 @@ async function resolveFilesystemImages(
         type: displayMimeFromName(filename),
       });
       const url = URL.createObjectURL(blob);
-      registerImage(url, { relativePath: src, data, filename });
+      images.push([url, { relativePath: src, data, filename }]);
       urlCache.set(src, url);
       return url;
     } catch (e) {
@@ -168,5 +203,5 @@ async function resolveFilesystemImages(
     const url = replacements.get(src) ?? src;
     return `${pre}${url}${post}`;
   });
-  return out;
+  return { body: out, images };
 }
