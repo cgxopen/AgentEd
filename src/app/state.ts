@@ -219,10 +219,11 @@ export class AppState {
    * seed, `resetDocument`, and the panel's own textarea. It became an
    * accessor on #196 so the «Metadata» badge could listen to every write;
    * the badge left on #831, and its listener with it (owner decision of
-   * 2026-12-02), so the setter now only stores. The accessor stays, so the
-   * writers and readers above do not change.
+   * 2026-12-02). Since #843 the token count listens instead, since it counts
+   * the block: the setter tells every listener of a value that changed.
    */
   private _frontmatter: string | null = null;
+  private frontmatterListeners: Array<() => void> = [];
 
   get modified(): boolean {
     return this._modified;
@@ -293,7 +294,14 @@ export class AppState {
   }
 
   set frontmatter(value: string | null) {
+    if (value === this._frontmatter) return;
     this._frontmatter = value;
+    for (const cb of this.frontmatterListeners) cb();
+  }
+
+  /** Called after each write that changes the block (#843). */
+  onFrontmatterChange(cb: () => void): void {
+    this.frontmatterListeners.push(cb);
   }
 
   /**

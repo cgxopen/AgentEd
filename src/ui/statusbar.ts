@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { AppState } from '../app/state';
 
 type TiktokenEncoder = { encode: (text: string) => number[] };
@@ -44,12 +45,65 @@ export interface DocumentCounts {
   chars: number;
 }
 
-export function countDocument(text: string): DocumentCounts {
-  const trimmed = text.trim();
+/**
+ * Where the counts read the metadata block, and hear that it changed (#843).
+ * `AppState` in the application: the panel writes the block without any
+ * editor update, so the counts could not follow it from the editor alone.
+ */
+export interface MetadataSource {
+  readonly frontmatter: string | null;
+  onFrontmatterChange: (cb: () => void) => void;
+}
+
+/**
+ * The text the editor shows, each block parted from the next by one line
+ * break, and a hard break read as a line break (#843, owner decision of
+ * 2026-12-03). `doc.textContent`, which the counts read until then, puts
+ * nothing between two blocks, so the last word of a heading and the first of
+ * the paragraph under it were counted as one word, and so were two list
+ * items, two table cells, and the words on either side of a hard break.
+ *
+ * A leaf with text of its own keeps it, the soft break its space (#571);
+ * any other leaf, an image or a rule, adds nothing, as in `textContent`.
+ */
+export function shownText(doc: ProseMirrorNode): string {
+  return doc.textBetween(0, doc.content.size, '\n', leafText);
+}
+
+function leafText(leaf: ProseMirrorNode): string {
+  const own = leaf.type.spec.leafText;
+  if (own) return own(leaf);
+  return leaf.type.name === 'hardBreak' ? '\n' : '';
+}
+
+/**
+ * The metadata block as the file writes it, or nothing when the document has
+ * none (#843): the lines `assembleMarkdown` (`src/formats/frontmatter.ts`)
+ * writes above an empty body, which a row of `statusbar.test.ts` compares
+ * with it, so the two cannot drift apart unseen.
+ */
+export function metadataBlockText(frontmatter: string | null): string {
+  return frontmatter === null ? '' : `---\n${frontmatter}\n---\n`;
+}
+
+/**
+ * The three counts of R-C12 (#843, owner decision of 2026-12-03):
+ *
+ *  - **words** over the text shown, each block parted from the next;
+ *  - **characters** of the text shown, the partings not counted, which is
+ *    `textContent`: the same figure as before #843;
+ *  - **tokens** of the metadata block as the file writes it, then the text
+ *    shown (R-A1). The marks of Markdown are not counted: counting the file
+ *    as saved would run the serializer at every keystroke, measured on #843
+ *    at 113 ms on REQUIREMENTS.md.
+ */
+export function countDocument(doc: ProseMirrorNode, frontmatter: string | null): DocumentCounts {
+  const shown = shownText(doc);
+  const trimmed = shown.trim();
   return {
-    tokens: countTokens(text),
+    tokens: countTokens(metadataBlockText(frontmatter) + shown),
     words: trimmed === '' ? 0 : trimmed.split(/\s+/).length,
-    chars: text.length,
+    chars: doc.textContent.length,
   };
 }
 
@@ -57,7 +111,7 @@ function plural(count: number, unit: string): string {
   return `${count.toLocaleString()} ${unit}${count === 1 ? '' : 's'}`;
 }
 
-export function setupStatusbar(editor: Editor): Statusbar {
+export function setupStatusbar(editor: Editor, metadata: MetadataSource): Statusbar {
   // Non-null: these live in index.html, and header-button-family.test.ts reads
   // all four out of it. A missing one throws at the first refresh, below, rather
   // than silently dropping a count (#33).
@@ -66,14 +120,20 @@ export function setupStatusbar(editor: Editor): Statusbar {
   const wordCountEl = document.getElementById('word-count')!;
   const charCountEl = document.getElementById('char-count')!;
 
+  // Counted at each refresh, so a change of the block can tell whether a
+  // refresh has already run since it was asked.
+  let refreshes = 0;
+
   function refresh() {
-    const { tokens, words, chars } = countDocument(editor.state.doc.textContent);
+    refreshes += 1;
+    const { tokens, words, chars } = countDocument(editor.state.doc, metadata.frontmatter);
 
     const tokensFmt = tokens.toLocaleString();
 
     tokenNumberEl.textContent = tokensFmt;
-    // Same tooltip on number + unit so hovering either names the encoding.
-    const tooltip = `${tokensFmt} tokens (${ENCODER_NAME})`;
+    // Same tooltip on number + unit, so hovering either names the encoding
+    // and what is counted (#843).
+    const tooltip = `${tokensFmt} tokens (${ENCODER_NAME}) in the metadata and the text shown`;
     tokenNumberEl.title = tooltip;
     tokenUnitEl.title = tooltip;
 
@@ -86,6 +146,17 @@ export function setupStatusbar(editor: Editor): Statusbar {
 
   void loadEncoder().then(refresh).catch(console.error);
   editor.on('update', refresh);
+  // A block typed in the panel, inserted from the menu or cleared reaches no
+  // editor update, so it asks for a refresh of its own (#843). Taken after the
+  // writer has finished, and left out when a refresh ran meanwhile: an open,
+  // New and Close write the block and then refresh themselves, and a second
+  // count would cost them a whole walk and tokenization again.
+  metadata.onFrontmatterChange(() => {
+    const seen = refreshes;
+    queueMicrotask(() => {
+      if (refreshes === seen) refresh();
+    });
+  });
   refresh();
 
   return { refresh };
