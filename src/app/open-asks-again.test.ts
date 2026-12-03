@@ -212,6 +212,8 @@ describe('P3, a document handed in by the system while a save is in flight', () 
     await saving;
 
     expect(w.dialogs).toEqual([QUESTION]);
+    // Left while it wrote, the save finished its own file.
+    expect(w.disk.get(A)).toContain('[to c](c.md)Z');
     expect(w.state.filePath).toBe(C);
     expect(w.state.knownDiskText).toBe(TEXT_C);
     expect(w.state.modified).toBe(false);

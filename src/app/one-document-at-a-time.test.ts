@@ -367,25 +367,36 @@ describe('every await of the open and save routes, held (point 3 of the step one
   });
 
   it.each([
+    ['the write of the text, before its images', `saveFile:${A}`],
     ['the folder of the images', `mkdir:${DIR}/assets`],
     ['the write of an image', `writeBinary:${IMAGE_A}`],
-  ])('%s, held: an open meanwhile keeps its own baseline', async (_name, key) => {
-    w.disk.set(A, TEXT_A_WITH_IMAGE);
-    await w.actions.openFilePath(A);
-    w.typeLetter();
-    const release = w.hold(key);
-    const saving = w.actions.handleSave();
-    await settle();
-    expect(w.reached(key)).toBe(true);
-    await w.actions.openFilePath(C);
-    release();
-    await saving;
+  ])(
+    '%s, held: the save finishes its file and its images, and an open meanwhile keeps its own baseline',
+    async (_name, key) => {
+      w.disk.set(A, TEXT_A_WITH_IMAGE);
+      await w.actions.openFilePath(A);
+      w.typeLetter();
+      const release = w.hold(key);
+      const saving = w.actions.handleSave();
+      await settle();
+      expect(w.reached(key)).toBe(true);
+      await w.actions.openFilePath(C);
+      release();
+      await saving;
 
-    expect(w.state.filePath).toBe(C);
-    expect(w.state.knownDiskText).toBe(TEXT_C);
-    expect(w.state.modified).toBe(false);
-    expect(w.reports).toEqual([]);
-  });
+      // Left between its text and its images, the save finishes both, to the
+      // file it was asked for, though the landing of C cleared the registry
+      // (#838, owner rule of 2026-12-03): no file holds text naming images that
+      // were never written.
+      expect(w.writes).toEqual([A]);
+      expect(w.disk.get(A)).toContain('line aZ');
+      expect(w.imageWrites).toEqual([IMAGE_A]);
+      expect(w.state.filePath).toBe(C);
+      expect(w.state.knownDiskText).toBe(TEXT_C);
+      expect(w.state.modified).toBe(false);
+      expect(w.reports).toEqual([]);
+    },
+  );
 
   it('the dialog of images not saved, held: an open meanwhile keeps its own state', async () => {
     w.disk.set(A, TEXT_A_WITH_IMAGE);
