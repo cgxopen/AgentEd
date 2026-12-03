@@ -1,9 +1,11 @@
 import {
   buildTree,
   countHidden,
+  drawOpenAgain,
   HIDDEN_ENTRY_CLASS,
   markUnused,
   NON_MARKDOWN_REASON,
+  openFolderPaths,
   renderTreeRecursive,
   type TreeNode,
   type TreeRoot,
@@ -231,6 +233,15 @@ export interface MarkdownTreeMark {
    */
   readonly open?: string;
   /**
+   * The draw is a redraw of the document already on screen (#846, owner
+   * decision A of 2026-12-03): a save, a Save As, a rename, a reload or an edit.
+   * Over the same root it leaves the tree as the person left it, so `open` is
+   * not drawn again and a folder closed by hand stays closed, also when it
+   * holds the `assets` folder of the document. Over a new root `open` is drawn
+   * as for any draw.
+   */
+  readonly sameDocument?: boolean;
+  /**
    * The files the walk returned, relative to the root (#766): what the check
    * of the links of the folder reads. Absent, the tree offers no check.
    */
@@ -285,6 +296,11 @@ export function setupSidebar(): Sidebar & SidebarGestures {
    * a save for instance, keeps it, and a new root, a hidden panel or any other
    * answer forgets it. Held here and nowhere else, so it is never remembered
    * across launches.
+   *
+   * The folders drawn open follow the same root (#846, owner decision of
+   * 2026-12-03), read from the rows on screen rather than kept here: the
+   * root and the kind of tree in `shownRoot` decide whether they are drawn
+   * open again, and what sets it to null forgets them with the tree.
    */
   let showHidden = false;
   let shownRoot: TreeRoot | null = null;
@@ -398,6 +414,11 @@ export function setupSidebar(): Sidebar & SidebarGestures {
     opensNonMarkdown: boolean,
     markdown?: MarkdownTreeMark,
   ): void {
+    const root: TreeRoot = { path: rootPath, markdown: markdown !== undefined };
+    // The same root and the same kind of tree: the folders drawn open stay
+    // open across the redraw (#846). Read before `clear()` takes the rows.
+    const sameRoot = rootPath === shownRoot?.path && root.markdown === shownRoot.markdown;
+    const keptOpen = sameRoot ? openFolderPaths(treeEl) : [];
     clear();
     const header = document.createElement('div');
     header.className = 'sidebar-root';
@@ -408,7 +429,6 @@ export function setupSidebar(): Sidebar & SidebarGestures {
       slot.className = LINKS_SLOT_CLASS;
       treeEl.appendChild(slot);
     }
-    const root: TreeRoot = { path: rootPath, markdown: markdown !== undefined };
     renderTreeRecursive(
       nodes,
       treeEl,
@@ -421,7 +441,8 @@ export function setupSidebar(): Sidebar & SidebarGestures {
     shownRoot = root;
     applyHidden();
     appendHiddenLine(countHidden(nodes));
-    if (markdown?.open) openFolder(markdown.open);
+    drawOpenAgain(treeEl, keptOpen);
+    if (markdown?.open && !(sameRoot && markdown.sameDocument)) openFolder(markdown.open);
     if (markdown?.reachedBound) appendBoundLine();
     setVisible(true);
     onMarkdownTree(slot && markdown?.files ? { slot, root, files: markdown.files } : null);

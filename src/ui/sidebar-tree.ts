@@ -233,6 +233,48 @@ function renderFileNode(
 }
 
 /**
+ * The folders of the tree on screen that are drawn open, by the path relative
+ * to the root each row carries in its title (#846): read just before a redraw
+ * of the same root, whoever opened them, a click or #748. The classes stay the
+ * one record of what is open. A folder drawn open under a closed one is read
+ * too, so it is drawn again as it was: open, and out of sight.
+ *
+ * Bounded by the folder rows of the tree on screen, which the walk bounds:
+ * `MAX_FOLDERS` in `src-tauri/src/markdown_tree.rs` for a markdown tree, and
+ * `MAX_LIST_DEPTH` in `app/sidebar-sync.ts` for a listing.
+ */
+export function openFolderPaths(tree: HTMLElement): string[] {
+  return Array.from(
+    tree.querySelectorAll<HTMLElement>('.sidebar-folder-toggle.expanded'),
+    (row) => row.title,
+  );
+}
+
+/**
+ * Draw open again each folder of `paths` that the new tree holds (#846), and
+ * no folder above it, so the tree is as it was left. A path no longer in the
+ * tree, renamed or removed outside, is forgotten without a word.
+ *
+ * One pass over the folder rows drawn, into a map by path, then one lookup per
+ * path: linear in the rows, which the walk bounds (see `openFolderPaths`).
+ */
+export function drawOpenAgain(tree: HTMLElement, paths: readonly string[]): void {
+  if (paths.length === 0) return;
+  const rows = new Map<string, HTMLElement>();
+  for (const row of tree.querySelectorAll<HTMLElement>('.sidebar-folder-toggle')) {
+    rows.set(row.title, row);
+  }
+  for (const path of paths) {
+    const row = rows.get(path);
+    if (!row) continue;
+    row.classList.add('expanded');
+    row.parentElement
+      ?.querySelector(':scope > .sidebar-tree-children')
+      ?.classList.remove('collapsed');
+  }
+}
+
+/**
  * The tooltip line of a file the open document does not use (#380). Grey and
  * a sentence about this document, not a warning: a shared `assets/` folder is
  * the normal convention (R-C12), and the file may be used by the document
