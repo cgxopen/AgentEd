@@ -132,6 +132,7 @@ async function insertImage(
     async () => true,
     'file',
     createImageInsertReporter(ctx.state),
+    () => true,
   );
 }
 

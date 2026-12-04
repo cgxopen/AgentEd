@@ -144,6 +144,7 @@ async function insertTheSamePicture(editor: EditorInstance): Promise<void> {
     async () => true,
     'file',
     () => {},
+    () => true,
   );
 }
 

@@ -48,6 +48,7 @@ function wiredEditor(): EditorInstance {
     confirmAssetsDir: async () => '/doc/assets',
     canWriteCompanions: async () => true,
     report: vi.fn(),
+    documentOnScreen: () => 0,
   });
 }
 

@@ -136,6 +136,7 @@ function wiredEditor(report: (outcome: ImageInsertOutcome) => void): EditorInsta
     },
     canWriteCompanions: async () => true,
     report,
+    documentOnScreen: () => 0,
   });
 }
 
@@ -332,6 +333,7 @@ describe('a gesture in a document that has never been saved', () => {
       },
       canWriteCompanions: async () => true,
       report: (outcome) => reported.push(outcome),
+      documentOnScreen: () => 0,
     });
 
     pasteImages(instance, [makeImage('a.png', 1), makeImage('b.png', 2), makeImage('c.png', 3)]);
@@ -378,6 +380,7 @@ describe('the gesture loop itself', () => {
       async () => true,
       'clipboard',
       (outcome) => outcomes.push(outcome),
+      () => 0,
     );
     stop();
 
@@ -393,6 +396,7 @@ describe('the gesture loop itself', () => {
       async () => true,
       'clipboard',
       (outcome) => afterCancel.push(outcome),
+      () => 0,
     );
 
     expect(afterCancel).toEqual([{ kind: 'cancelled', at: 'assets-folder' }]);

@@ -87,6 +87,7 @@ describe('handleImageFile — M5 size cap', () => {
       async () => true,
       'file',
       record,
+      () => true,
     );
 
     expect(ensureAssetsDir).not.toHaveBeenCalled();
@@ -118,6 +119,7 @@ describe('handleImageFile — M5 size cap', () => {
       async () => true,
       'file',
       record,
+      () => true,
     );
 
     expect(ensureAssetsDir).toHaveBeenCalledTimes(1);
@@ -146,6 +148,7 @@ describe('handleImageFile — naming (R-C5)', () => {
       async () => true,
       origin,
       record,
+      () => true,
     );
     return vi.mocked(registerImage).mock.calls.at(-1)?.[1].relativePath;
   }
@@ -223,6 +226,7 @@ describe('#248 — an inserted image carries a media type', () => {
       async () => true,
       'file',
       record,
+      () => true,
     );
 
     expect(outcomes).toContainEqual({ kind: 'inserted' });

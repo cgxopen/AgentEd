@@ -13,20 +13,33 @@
  * `askName`, `report`, `dialog:<title>`); the next call with that key waits
  * until the hold is let go, and the calls after it do not.
  *
+ * The editor is wired for images as `main.ts` wires it (#855), so a paste, a
+ * drop and Insert, Image reach the real insert route; a folder lists what
+ * `listings` names for it, and nothing when it names nothing.
+ *
  * The test file mocks `../platform/index` to `heldIO` and
  * `../ui/confirm-dialog` to `confirm`, since a mock is hoisted in the file
  * that declares it. The dialog keeps the rule of the real one: a second
  * dialog while one is open answers `null`, which is Cancel
  * (`src/ui/confirm-dialog.ts`).
  */
+import { confirmAssetsDir } from '../app/assets-dir';
 import type { AppContext } from '../app/context';
 import { createDocumentActions, type DocumentActions } from '../app/document-actions';
+import { insertMedia } from '../app/media-picker';
 import { followRelativeLink } from '../app/relative-link';
 import { renameDocument } from '../app/rename-flow';
 import { AppState } from '../app/state';
+import type { ImageInsertOutcome } from '../editor/image-insert-outcome';
 import { clearImages, getAllImages } from '../editor/image-registry';
 import { createEditor, type EditorInstance } from '../editor/setup';
-import type { EntryPresence, FileEntry, FileSnapshot, PlatformIO } from '../platform/types';
+import type {
+  EntryPresence,
+  FileEntry,
+  FileSnapshot,
+  PickedFile,
+  PlatformIO,
+} from '../platform/types';
 
 export const DIR = '/d';
 export const A = `${DIR}/a.md`;
@@ -74,6 +87,22 @@ export interface World {
   readonly renameEffects: string[];
   /** Where Save As answers; `null` is Cancel. */
   savePick: string | null;
+  /** How many times the Save As picker was opened. */
+  savePicks: number;
+  /** What `listDir` answers, by folder; a folder not named lists nothing. */
+  readonly listings: Map<string, FileEntry[]>;
+  /** Folders `listDir` cannot read: it throws for them. */
+  readonly unreadable: Set<string>;
+  /** Every outcome an image insert reported, in order (#61). */
+  readonly imageOutcomes: ImageInsertOutcome[];
+  /** What the picker of Insert, Image answers; `null` is Cancel. */
+  imagePick: PickedFile | null;
+  /** A paste carrying these files, delivered to the editor as the browser does. */
+  paste(files: File[]): void;
+  /** A drop carrying these files, delivered the same way. */
+  drop(files: File[]): void;
+  /** Insert, Image, from the menu. */
+  insertImage(): Promise<void>;
   /** `writeBinary` throws when true. */
   imagesFail: boolean;
   /** Arm a hold on the next call with this key. */
@@ -123,8 +152,13 @@ export const heldIO = {
     return text === undefined ? { kind: 'absent' } : { kind: 'file', text };
   },
   pickSavePath: async () => {
+    world.savePicks += 1;
     await wait('pickSavePath');
     return world.savePick;
+  },
+  pickFile: async () => {
+    await wait('pickFile');
+    return world.imagePick;
   },
   readBinary: async (path: string) => {
     await wait(`readBinary:${path}`);
@@ -143,7 +177,11 @@ export const heldIO = {
     await wait(`entryPresence:${path}`);
     return world.disk.has(path) || path === DIR ? 'present' : 'absent';
   },
-  listDir: async (): Promise<FileEntry[]> => [],
+  listDir: async (path: string): Promise<FileEntry[]> => {
+    await wait(`listDir:${path}`);
+    if (world.unreadable.has(path)) throw new Error(`access denied: ${path}`);
+    return world.listings.get(path) ?? [];
+  },
   renameDocument: async (from: string, name: string) => {
     await wait(`renameDocument:${from}`);
     const to = `${DIR}/${name}`;
@@ -184,7 +222,25 @@ export function createWorld(): World {
   const state = new AppState();
   const host = document.createElement('div');
   document.body.appendChild(host);
-  const instance = createEditor(host, () => state.refreshModified());
+  const imageOutcomes: ImageInsertOutcome[] = [];
+  const report = (outcome: ImageInsertOutcome) => imageOutcomes.push(outcome);
+  // The wiring of `main.ts`, with `actions` read late: it is built below.
+  const instance = createEditor(host, () => state.refreshModified(), {
+    getFilePath: () => state.filePath,
+    requestSaveAs: () => actions.requestSaveAs(),
+    confirmAssetsDir: async () => {
+      const path = state.filePath;
+      if (!path) return null;
+      return confirmAssetsDir(path, heldIO, state);
+    },
+    canWriteCompanions: async () => {
+      const path = state.filePath;
+      if (!path) return false;
+      return heldIO.canWriteCompanions(path);
+    },
+    report,
+    documentOnScreen: () => state.documentOnScreen,
+  });
   state.readEditorDocument = () => instance.editor.state.doc;
   const reports: string[] = [];
   const renameEffects: string[] = [];
@@ -229,6 +285,21 @@ export function createWorld(): World {
     reports,
     renameEffects,
     savePick: `${DIR}/saved-as.md`,
+    savePicks: 0,
+    listings: new Map(),
+    unreadable: new Set(),
+    imageOutcomes,
+    imagePick: null,
+    paste: (files) => deliver('handlePaste', files),
+    drop: (files) => deliver('handleDrop', files),
+    insertImage: () =>
+      insertMedia({
+        state,
+        editor: instance.editor,
+        requestSaveAs: actions.requestSaveAs,
+        reporter: { dialog: async (message: string) => reports.push(message) },
+        report,
+      } as unknown as Parameters<typeof insertMedia>[0]),
     imagesFail: false,
     hold(key) {
       let release = () => {};
@@ -276,5 +347,17 @@ export function createWorld(): World {
         address,
       ),
   };
+
+  function deliver(prop: 'handlePaste' | 'handleDrop', files: File[]): void {
+    const transfer = { files, types: ['Files'], getData: () => '' };
+    const event = {
+      dataTransfer: transfer,
+      clipboardData: transfer,
+      preventDefault: () => undefined,
+    } as unknown as DragEvent & ClipboardEvent;
+    const { view } = instance.editor;
+    view.someProp(prop, (handler) => handler(view, event, view.state.selection.content(), false));
+  }
+
   return world;
 }

@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { handleImageFile } from '../editor/image-handler';
+import { documentKeptFrom, handleImageFile } from '../editor/image-handler';
 import type { ReportImageInsert } from '../editor/image-insert-outcome';
 import { getPlatformIO } from '../platform/index';
 import type { PickedFile } from '../platform/types';
@@ -37,6 +37,9 @@ export interface MediaPickerDeps {
  */
 export async function insertMedia(deps: MediaPickerDeps): Promise<void> {
   const { state, editor, requestSaveAs, reporter, report } = deps;
+  // Read before the picker: Insert, Image was asked for the document on
+  // screen now, and another one can arrive while the picker is open (#855).
+  const stillOnScreen = documentKeptFrom(() => state.documentOnScreen);
 
   const io = await getPlatformIO();
   let picked: PickedFile | null = null;
@@ -83,6 +86,7 @@ export async function insertMedia(deps: MediaPickerDeps): Promise<void> {
       // The picked file carries the name the user knows it by (R-C5).
       'file',
       report,
+      stillOnScreen,
     );
   } catch (e) {
     // The name, never the reference: this sentence is read by a person,

@@ -96,6 +96,7 @@ async function pasteIntoFreshDocument(state: AppState, seed = 1) {
     // (#61) is deliberately ignored here and asserted in
     // image-insert-report.test.ts instead.
     () => {},
+    () => true,
   );
 }
 

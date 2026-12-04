@@ -36,6 +36,7 @@ import {
   type CanWriteCompanions,
   type ConfirmAssetsDir,
   createImageDropPlugin,
+  type DocumentOnScreen,
   type GetFilePath,
   type RequestSaveAs,
 } from './image-handler';
@@ -907,6 +908,12 @@ export interface ImageInsertWiring {
   /** Whether a companion file can be written for this document now (#46). */
   readonly canWriteCompanions: CanWriteCompanions;
   /**
+   * The counter of the document on screen (#838, D), read when a paste or a
+   * drop starts, so its images go only into the document they were given
+   * to (#855).
+   */
+  readonly documentOnScreen: DocumentOnScreen;
+  /**
    * How every insert is reported (#61) — landed, cancelled, refused, or
    * unavailable because this document cannot hold an image here at all.
    */
@@ -926,6 +933,7 @@ function buildExtensions(images: ImageInsertWiring | undefined): AnyExtension[] 
           images.confirmAssetsDir,
           images.canWriteCompanions,
           images.report,
+          images.documentOnScreen,
         ),
       ];
     },
