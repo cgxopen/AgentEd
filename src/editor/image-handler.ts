@@ -29,6 +29,32 @@ export type ConfirmAssetsDir = () => Promise<string | null>;
  */
 export type CanWriteCompanions = () => Promise<boolean>;
 
+/**
+ * The counter of the document on screen, `AppState.documentOnScreen` (#838,
+ * D). It moves when another document comes on screen: an open that lands,
+ * New, New from Template and Close. A Save As does not move it, and neither
+ * does a reload of the document already shown.
+ */
+export type DocumentOnScreen = () => number;
+
+/**
+ * Whether the document an insert was given to is still the one on screen
+ * (#855). `handleImageFile` asks it before each step that shows something
+ * or changes the document, since a document can come on screen during any
+ * of its awaits.
+ */
+export type StillOnScreen = () => boolean;
+
+/**
+ * Read the counter now, and answer later whether it is still the same. Read
+ * where the gesture starts: in the tick of the paste or drop event, and
+ * before the picker of Insert, Image.
+ */
+export function documentKeptFrom(documentOnScreen: DocumentOnScreen): StillOnScreen {
+  const screen = documentOnScreen();
+  return () => documentOnScreen() === screen;
+}
+
 // Reject paste/drop of images past this size to prevent OOM. file.arrayBuffer()
 // allocates the whole buffer up front, and the registry then keeps a copy alive
 // as a Blob, so peak usage is ~2× the file size. 25 MB covers normal screenshots
@@ -177,9 +203,24 @@ async function fileAlreadyInAssets(
   }
 }
 
+/** The insert ends with nothing done: the person left the document (#855). */
+function documentLeft(report: ReportImageInsert): void {
+  report({ kind: 'cancelled', at: 'document-left' });
+}
+
 /**
  * Insert one image file into the document (R-C5). Any document can
  * receive images at any time — there is no document kind to check.
+ *
+ * **Only into the document it was given to** (#855). Every await below can
+ * let another document come on screen, by an open, a followed link, New or
+ * Close. So before each step that shows something or changes the document,
+ * the insert asks `stillOnScreen` and, once the destination step has
+ * settled, whether the path is the one it had then. When either has moved
+ * it ends: nothing is inserted, nothing registered, nothing written, and
+ * no question is asked about the folder of the other document. The path is
+ * read after the destination step, so the Save As of the gesture itself
+ * (#45, #48) is admitted; it does not move the counter.
  */
 export async function handleImageFile(
   file: File,
@@ -190,7 +231,15 @@ export async function handleImageFile(
   canWriteCompanions: CanWriteCompanions,
   origin: ImageOrigin,
   report: ReportImageInsert,
+  stillOnScreen: StillOnScreen,
 ): Promise<void> {
+  // Insert, Image awaits its picker and the read of the file before it
+  // gets here, and a document can arrive under the picker.
+  if (!stillOnScreen()) {
+    documentLeft(report);
+    return;
+  }
+
   if (file.size > MAX_IMAGE_SIZE) {
     report({
       kind: 'refused',
@@ -217,6 +266,11 @@ export async function handleImageFile(
     }
   }
 
+  // The document the image goes into, from here on: its folder is where the
+  // name is chosen, and the save writes the image beside it (R-C5).
+  const documentPath = getFilePath();
+  const stillHere = () => stillOnScreen() && getFilePath() === documentPath;
+
   // Asked here and not one line earlier (#46). The step above is what
   // grants the access on the web build, so an answer taken before it
   // would tell the user it cannot be done a moment after they granted it.
@@ -225,7 +279,12 @@ export async function handleImageFile(
   // the cancellation below, and it ends the whole gesture, unlike a
   // refusal — the cause belongs to the document and the environment, so
   // every image of this paste would fail the same way.
-  if (!(await canWriteCompanions())) {
+  const canWrite = await canWriteCompanions();
+  if (!stillHere()) {
+    documentLeft(report);
+    return;
+  }
+  if (!canWrite) {
     report({ kind: 'unavailable', reason: 'no-folder-access' });
     return;
   }
@@ -257,6 +316,12 @@ export async function handleImageFile(
   // Read the bytes before allocating anything: they are what decides
   // whether this document already has this picture (#52).
   const data = new Uint8Array(await file.arrayBuffer());
+  // Also the first check after the question above: a document that came on
+  // screen while it was open is found here, before anything is inserted.
+  if (!stillHere()) {
+    documentLeft(report);
+    return;
+  }
 
   // Already inserted in this document → point at the same file instead of
   // storing a second copy of it. Costs no I/O, and skips the naming step
@@ -270,6 +335,12 @@ export async function handleImageFile(
   }
 
   const folder = await readAssetsFolder(assetsDir);
+  // The names were read from the folder of this document; another one on
+  // screen now has another folder, where these names say nothing.
+  if (!stillHere()) {
+    documentLeft(report);
+    return;
+  }
   if (folder.kind === 'unreadable') {
     // The folder is there and AgentEd could not list it, so every name
     // in it is unknown — and a name picked against an unknown folder is
@@ -289,8 +360,12 @@ export async function handleImageFile(
   // Or already in assets/ from an earlier session, under the very name
   // this one wants.
   const reused = await fileAlreadyInAssets(assetsDir, file.name, origin, data, taken.onDisk);
+  // The last await: from here to the insert nothing else can run.
+  if (!stillHere()) {
+    documentLeft(report);
+    return;
+  }
 
-  const documentPath = getFilePath();
   const filename =
     reused ??
     buildImageName({
@@ -455,7 +530,12 @@ export async function insertImageGesture(
   canWriteCompanions: CanWriteCompanions,
   origin: ImageOrigin,
   report: ReportImageInsert,
+  documentOnScreen: DocumentOnScreen,
 ): Promise<void> {
+  // Read before the first await, so in the tick of the event: the document
+  // on screen now is the one the gesture was given to, for all its images
+  // (#855).
+  const stillOnScreen = documentKeptFrom(documentOnScreen);
   const budget = applyGestureBudget(files);
 
   // Two kinds end the run, for two different reasons (#46). A
@@ -481,6 +561,7 @@ export async function insertImageGesture(
       canWriteCompanions,
       origin,
       watch,
+      stillOnScreen,
     );
     if (ended) return;
   }
@@ -527,6 +608,7 @@ export function createImageDropPlugin(
   confirmAssetsDir: ConfirmAssetsDir,
   canWriteCompanions: CanWriteCompanions,
   report: ReportImageInsert,
+  documentOnScreen: DocumentOnScreen,
 ): Plugin {
   return new Plugin({
     key: new PluginKey('imageDropHandler'),
@@ -546,6 +628,7 @@ export function createImageDropPlugin(
           canWriteCompanions,
           'file',
           report,
+          documentOnScreen,
         ).catch(console.error);
         return true;
       },
@@ -563,6 +646,7 @@ export function createImageDropPlugin(
           canWriteCompanions,
           'clipboard',
           report,
+          documentOnScreen,
         ).catch(console.error);
         return true;
       },

@@ -60,6 +60,7 @@ async function insert(name: string, seed: number, origin: 'clipboard' | 'file' =
     // The dedup tests are about what lands in assets/, not about what is
     // said; the outcome is recorded so nothing is dropped (#61).
     (outcome) => outcomes.push(outcome),
+    () => true,
   );
 }
 

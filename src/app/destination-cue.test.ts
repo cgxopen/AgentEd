@@ -50,6 +50,7 @@ async function insertImage(
     // The cue is reached through the app-layer reporter, exactly as
     // main.ts wires it: the cue answers one outcome, not every exit (#61).
     createImageInsertReporter(state),
+    () => true,
   );
 }
 

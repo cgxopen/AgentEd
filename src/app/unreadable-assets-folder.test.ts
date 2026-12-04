@@ -215,6 +215,7 @@ async function insert(file: File): Promise<void> {
     },
     'file',
     report,
+    () => true,
   );
 }
 
@@ -351,6 +352,7 @@ describe('#58 — the desktop build, over the real TauriIO', () => {
       },
       'file',
       shutOnFirstInsert,
+      () => 0,
     );
 
     expect(reported).toEqual([
@@ -384,6 +386,7 @@ describe('#58 — the desktop build, over the real TauriIO', () => {
       },
       'file',
       report,
+      () => 0,
     );
 
     // Terminal, like every cause that belongs to the document and its

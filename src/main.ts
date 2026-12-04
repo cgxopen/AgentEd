@@ -154,6 +154,7 @@ const { editor, getMarkdown, setMarkdown } = createEditor(
       return io.canWriteCompanions(path);
     },
     report: reportImageInsert,
+    documentOnScreen: () => ctx.state.documentOnScreen,
   },
 );
 ctx.editor = editor;

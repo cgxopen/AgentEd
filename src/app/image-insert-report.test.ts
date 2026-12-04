@@ -125,6 +125,7 @@ async function insertImage(
     async () => true,
     'file',
     report,
+    () => true,
   );
 }
 
@@ -302,6 +303,7 @@ describe('#61 — the drop and paste plugins', () => {
       confirmAssetsDir: askForAssetsDir,
       canWriteCompanions: async () => true,
       report,
+      documentOnScreen: () => 0,
     });
   }
 

@@ -12,8 +12,14 @@
  * or the `assets/` folder question. Both are answers the user gave, so
  * both stay silent; the reason is carried anyway because *which* dialog
  * was cancelled is a fact the app layer may one day want to act on.
+ *
+ * `document-left` is a third place (#855): another document came on screen,
+ * or the path of this one changed, before the image was ready. The person
+ * left the document the image was given to, so the image goes nowhere, as
+ * an open overtaken by a later one applies nothing. Silent like the other
+ * two, and it ends the gesture like them.
  */
-export type ImageInsertCancelledAt = 'destination' | 'assets-folder';
+export type ImageInsertCancelledAt = 'destination' | 'assets-folder' | 'document-left';
 
 /**
  * Why the application stopped the insert. Facts only — the sizes are

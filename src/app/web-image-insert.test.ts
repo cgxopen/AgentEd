@@ -146,6 +146,7 @@ describe('#46 — the web build is offered the destination step', () => {
       w.canWriteCompanions,
       'clipboard',
       (o) => outcomes.push(o),
+      () => true,
     );
 
     // The step is offered — this is the whole of #46's cause.
@@ -200,6 +201,7 @@ describe('#46 — when a companion cannot be written, the user is told', () => {
         outcomes.push(o);
         report(o);
       },
+      () => true,
     );
 
     expect(outcomes).toEqual([{ kind: 'unavailable', reason: 'no-folder-access' }]);
@@ -235,6 +237,7 @@ describe('#46 — when a companion cannot be written, the user is told', () => {
         outcomes.push(o);
         report(o);
       },
+      () => 0,
     );
 
     // Ends the gesture, like a cancellation: the cause belongs to the
@@ -265,6 +268,7 @@ describe('#46 — when a companion cannot be written, the user is told', () => {
         outcomes.push(o);
         report(o);
       },
+      () => true,
     );
 
     expect(outcomes).toEqual([{ kind: 'cancelled', at: 'destination' }]);
@@ -345,6 +349,7 @@ describe('#46 — the desktop build is unchanged', () => {
       w.canWriteCompanions,
       'file',
       (o) => outcomes.push(o),
+      () => true,
     );
 
     expect(saveAs).toHaveBeenCalledTimes(1);
@@ -373,6 +378,7 @@ describe('#46 — the desktop build is unchanged', () => {
         w.canWriteCompanions,
         'file',
         () => {},
+        () => true,
       );
     }
 
