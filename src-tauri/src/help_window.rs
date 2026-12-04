@@ -198,7 +198,11 @@ mod tests {
 
     /// A file named like the argument opens as a file: the file manager hands
     /// over its full path, which is not the argument and is the file to open.
-    /// A relative one is made absolute on the way (#856), and still names it.
+    /// A path absolute on the running platform comes back byte for byte; any
+    /// other is made absolute on the way (#856), and still names the file.
+    /// On Linux the first path takes the first branch and the other two the
+    /// second; on Windows the second path takes the first branch, and no Rust
+    /// test runs on Windows in CI.
     #[test]
     fn a_file_named_like_the_argument_opens_as_a_file() {
         for path in [
@@ -209,8 +213,12 @@ mod tests {
             let line = args(&["agented", path]);
             assert_eq!(help_from_args(&line), None, "{path}");
             let handed = crate::file_open::extract_file_arg(&line).expect("a file");
-            assert!(std::path::Path::new(&handed).is_absolute(), "{path}");
-            assert!(handed.ends_with("--agented-help=guide"), "{path}");
+            if std::path::Path::new(path).is_absolute() {
+                assert_eq!(handed, path, "{path}");
+            } else {
+                assert!(std::path::Path::new(&handed).is_absolute(), "{path}");
+                assert!(handed.ends_with("--agented-help=guide"), "{path}");
+            }
         }
     }
 
