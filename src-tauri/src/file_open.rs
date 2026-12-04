@@ -30,6 +30,7 @@
 //! page has asked once, through `take_pending_file_open`, after installing
 //! its listener; until then the latest path waits here.
 
+use std::path::Path;
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -39,12 +40,51 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri::State;
 
 /// The file a command line names: its first argument after the executable
-/// that is not a flag, whatever its name. The page decides whether it opens.
+/// that is not a flag, whatever its name, made absolute when it is relative.
+/// The page decides whether it opens.
 pub fn extract_file_arg(args: &[String]) -> Option<String> {
     args.iter()
         .skip(1) // skip executable path
         .find(|arg| !arg.starts_with('-')) // skip flags
-        .cloned()
+        .map(|arg| absolute_or_given(arg))
+}
+
+/// A relative path completed against the current folder, which is the folder
+/// the process started in, since nothing in this crate changes it (#856).
+///
+/// A name typed in a terminal, `agented notes.md`, is relative. Handed over as
+/// it was, the page held a document with no folder: the recent list entered
+/// `notes.md` alone, and that entry, picked after a launch from another
+/// folder, named the file of that name there. A file manager hands over an
+/// absolute path, and now so does the command line.
+///
+/// `std::path::absolute` touches no disk, so a file that is not there is
+/// still answered by the page (#636). On Windows it gives the form Explorer
+/// gives, `C:\folder\notes.md`, where `canonicalize` gives the long form with
+/// the `\\?\` prefix, which `pathKey` in `src/platform/paths.ts` would not
+/// fold to the same key; both measured on step one of #856. On Linux it keeps
+/// `..`, so the path names the file the shell named, a symbolic link
+/// included.
+///
+/// **An absolute path is handed over as given**: `absolute` rewrites one,
+/// `/d//a.md` read `/d/a.md`, and a path from a file manager or from a window
+/// of its own (#731) reaches the page as it did before #856. A path that
+/// cannot be completed, the empty one or one under a current folder that is
+/// gone or not UTF-8, is handed over as given too, and the page answers it.
+fn absolute_or_given(arg: &str) -> String {
+    let path = Path::new(arg);
+    if path.is_absolute() {
+        return arg.to_string();
+    }
+    match std::path::absolute(path) {
+        Ok(full) => full
+            .to_str()
+            .map_or_else(|| arg.to_string(), str::to_string),
+        Err(e) => {
+            eprintln!("Could not make {arg} absolute, handed over as given: {e}");
+            arg.to_string()
+        }
+    }
 }
 
 /// The files among the URLs of an Apple event, as paths, in the order of
@@ -162,6 +202,11 @@ mod tests {
         "notes.txt",
     ];
 
+    // The paths of the next two tests are POSIX paths, absolute only on a
+    // Unix host; on Windows a rooted `/d/a.md` is completed with the drive
+    // since #856. The rows below are written for both; no Rust test runs
+    // on Windows in CI.
+    #[cfg(unix)]
     #[test]
     fn the_command_line_names_its_first_argument_after_the_flags() {
         assert_eq!(
@@ -172,6 +217,7 @@ mod tests {
         assert_eq!(extract_file_arg(&args(&["agented"])), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_command_line_hands_every_name_over_for_the_page_to_decide() {
         for name in NAMES {
@@ -182,6 +228,71 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    /// The folder a relative argument is completed against, in the form the
+    /// platform gives it (#856).
+    fn here(name: &str) -> String {
+        let folder = std::env::current_dir().expect("a current folder");
+        folder
+            .join(name)
+            .to_str()
+            .expect("a UTF-8 folder")
+            .to_string()
+    }
+
+    #[test]
+    fn a_relative_path_is_made_absolute_against_the_folder_started_in() {
+        let given = extract_file_arg(&args(&["agented", "notes.md"]));
+        assert_eq!(given, Some(here("notes.md")));
+        assert!(Path::new(given.as_deref().unwrap_or("")).is_absolute());
+        // A file that is not there is completed too; the page answers it.
+        assert_eq!(
+            extract_file_arg(&args(&["agented", "--flag", "missing.md"])),
+            Some(here("missing.md"))
+        );
+    }
+
+    #[test]
+    fn a_relative_path_keeps_every_name_for_the_page_to_decide() {
+        for name in NAMES {
+            assert_eq!(
+                extract_file_arg(&args(&["agented", name])),
+                Some(here(name)),
+                "{name}"
+            );
+        }
+    }
+
+    // POSIX shapes: `/d//a.md` is absolute only on a Unix host.
+    #[cfg(unix)]
+    #[test]
+    fn an_absolute_path_is_handed_over_byte_for_byte() {
+        for path in ["/d//a.md", "/d/./a.md", "//d/a.md", "/d/sub/../a.md"] {
+            assert_eq!(
+                extract_file_arg(&args(&["agented", path])),
+                Some(path.to_string())
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_absolute_path_is_handed_over_byte_for_byte() {
+        for path in [r"C:\d\\a.md", r"C:\d\sub\..\a.md", r"\\server\share\a.md"] {
+            assert_eq!(
+                extract_file_arg(&args(&["agented", path])),
+                Some(path.to_string())
+            );
+        }
+    }
+
+    #[test]
+    fn an_empty_argument_is_handed_over_as_given() {
+        assert_eq!(
+            extract_file_arg(&args(&["agented", ""])),
+            Some(String::new())
+        );
     }
 
     #[test]
