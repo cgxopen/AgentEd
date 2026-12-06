@@ -20,7 +20,7 @@ Markdown files have become a common language for AI workflows — powering agent
 2. To save it, press **Ctrl+S**. The first time, AgentEd asks where to put the file and what to call it.
 3. To open a file you already have, press **Ctrl+O**, or open the menu at the top left and choose **File → Open**. Files you opened recently are under **File → Open Recent**.
 4. To start again with an empty document, choose **File → New**. **File → New from Template** offers a blank document, a file of agent instructions that starts with a `name` and `description` block, or a document that starts with a metadata block.
-5. To give a saved document another name, choose **File → Rename**. The file stays in its folder, and any unsaved changes stay unsaved. Type a name without an extension to keep the one it has; only `.md`, `.markdown` and `.mkd` are accepted, and a name another file already has is refused. Links to the file in other documents keep the old name; to find them, check the links of the folder in the files panel.
+5. To give a saved document another name, choose **File → Rename**. The file stays in its folder, and any unsaved changes stay unsaved. Type a name without an extension to keep the one it has; only `.md`, `.markdown` and `.mkd` are accepted, and a name another file already has is refused. Links to the file in other documents keep the old name; to find them, check the links of the folder in the files panel. On Windows, a name that system cannot take is refused too: one with < > : " | ? \* or a control character in it, or one of the reserved names, such as CON or NUL.
 
 AgentEd never saves on its own. If you try to close a document with unsaved changes, it asks whether to save them, discard them, or go back.
 
@@ -34,7 +34,7 @@ To add a metadata block to a document, choose **Insert → Metadata**, then **Ag
 
 ## Counts and badges in the header
 
-The header at the top of the window shows counts for the document: an estimated token count to help gauge LLM context budget, and its words and characters. They change as you type. Point at the token count for details.
+The header at the top of the window shows counts for the document: an estimated token count to help gauge LLM context budget, and its words and characters. They change as you type. Point at the token count for details. The token count covers the metadata block and the text; the word and character counts cover the text alone.
 
 Badges appear beside them when they apply: **Images** when the document uses images, and **Links** when a link of the document to another file points to a file that is not there. Click **Images** for a summary of the images the document uses. Click **Links** for the list of those links; click a link in the list to go to it in the document. Under **Could not be checked**, the list also shows the links AgentEd could not answer for, and why, such as a link to a heading. Links to web pages are never checked. AgentEd checks the links when the document opens and when you save it, so a file moved or renamed since then is not shown until the next save. In a narrow window, some of these move into the list behind the three dots.
 

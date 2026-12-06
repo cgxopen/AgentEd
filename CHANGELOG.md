@@ -8,6 +8,51 @@ Changes that have landed but are not yet in a release wait under **Unreleased**.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-06
+
+Repairs after 1.1.0: one document at a time, a pasted image only where it was pasted, lists and checklists as you type them, the counts, the files panel, and the formatting toolbar at the caret.
+
+### Added
+
+- With nothing selected, `Ctrl+Shift+F` (`Cmd+Shift+F` on a Mac) or Edit, Formatting toolbar shows the formatting toolbar at the caret, so headings, lists, the quote and the code block can be reached on a keyboard where `Ctrl+Alt` types a character. Every menu entry with a shortcut now shows it beside its name ([#814](https://github.com/cgxopen/AgentEd/pull/814)).
+
+### Changed
+
+- The token count covers the metadata block and the text; the word and character counts cover the text alone. The tooltip of the token count says so ([#849](https://github.com/cgxopen/AgentEd/pull/849)).
+- About AgentEd says what the editor is for, in two lines ([#826](https://github.com/cgxopen/AgentEd/pull/826)).
+- In a very large folder, the files panel reads the folders and files of each level by name, so the part it shows before its limit is the same on every machine ([#811](https://github.com/cgxopen/AgentEd/pull/811)).
+
+### Removed
+
+- The Metadata badge in the header. The Metadata panel above the document is unchanged ([#833](https://github.com/cgxopen/AgentEd/pull/833)).
+
+### Fixed
+
+One document at a time:
+
+- When another document is asked for while one is still being read, only the last one asked for opens, whole. A save or a rename started on a document you have since left writes nothing for the document now shown. Before, on seven routes, the text or the images of one document could end up in the file of another ([#839](https://github.com/cgxopen/AgentEd/pull/839)).
+- An image pasted, dropped or inserted goes only into the document it was given to. Before, another document opened while the image was being read received it, and its save could write the image over a file of the same name in its `assets` folder ([#859](https://github.com/cgxopen/AgentEd/pull/859)).
+
+Saving a file you did not edit:
+
+- A blank line under a metadata block is kept ([#847](https://github.com/cgxopen/AgentEd/pull/847)).
+- A list that mixes plain items and checklist items keeps the blank lines between its items, its `*` or `+` marker, and its place directly under the block above ([#820](https://github.com/cgxopen/AgentEd/pull/820), [#822](https://github.com/cgxopen/AgentEd/pull/822)).
+
+Typing:
+
+- `- [ ] ` typed on an empty line makes a checklist item, joined to a checklist directly above or below it. Before, it made a checklist inside a bullet item, saved as `- - [ ] `. The same holds for `*` and `+` ([#818](https://github.com/cgxopen/AgentEd/pull/818)).
+- A box ticked with a capital X, `[X]`, typed, makes a ticked checklist item, as `[x]` does ([#823](https://github.com/cgxopen/AgentEd/pull/823)).
+
+Elsewhere:
+
+- The word count no longer joins the last word of a block to the first of the next: a heading, list items, table cells and the two sides of a line break are counted apart ([#849](https://github.com/cgxopen/AgentEd/pull/849)).
+- File, Rename on Windows refuses a name that system cannot take, such as one with a colon, and says the file is gone only when it is gone. Before, a colon in the name was reported as the file no longer being at its place ([#851](https://github.com/cgxopen/AgentEd/pull/851)).
+- A file named by a relative path when AgentEd is started from a terminal, such as `agented notes.md`, is opened by its full path, so it takes images and File, Open Recent shows it with its folder ([#858](https://github.com/cgxopen/AgentEd/pull/858)).
+- The count of the search panel follows the document after Replace All, an undo, or another document opening ([#850](https://github.com/cgxopen/AgentEd/pull/850)).
+- Show links lists the files the document links to whether the files panel was shown, hidden, or still reading its folder when the check ended ([#830](https://github.com/cgxopen/AgentEd/pull/830)).
+- The files panel keeps open the folders you opened, across a save or an open from the list, and an `assets` folder you closed stays closed at a save ([#853](https://github.com/cgxopen/AgentEd/pull/853)).
+- Reloading a document changed on disk keeps the files panel on the folder you clicked, while the document is under it ([#854](https://github.com/cgxopen/AgentEd/pull/854)).
+
 ## [1.1.0] - 2026-11-25
 
 The rest of the 1.1 list ([#674](https://github.com/cgxopen/AgentEd/issues/674)): links between your documents, a files panel that shows the markdown around a document, printing and PDF, renaming, and repairs to how a file is written.
