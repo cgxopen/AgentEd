@@ -118,7 +118,7 @@ Open `CLAUDE.md`, `AGENTS.md`, and project notes as formatted documents. Select 
 Tick tasks in `AGENTS.md` and add a diagram for the people who read the file alongside the agent. Pasted images are written to the adjacent `assets/` folder when you save.
 
 <p align="center">
-  <img src="docs/images/agents-checklist-files.png" alt="AgentEd showing AGENTS.md with checked and unchecked tasks and a workflow diagram; the Files panel lists AGENTS.md, notes.md, SKILL.md and assets/diagram.png.">
+  <img src="docs/images/agents-checklist-files.png" alt="AgentEd showing AGENTS.md with checked and unchecked tasks and a workflow diagram; the Files panel lists the folders and Markdown files around it and assets/diagram.png, and reports no broken links in 10 files.">
 </p>
 
 When sharing a document that uses local images, include its referenced `assets/` folder so the images remain available.
@@ -128,7 +128,7 @@ When sharing a document that uses local images, include its referenced `assets/`
 Open a knowledge file and follow its links to the files around it. The Files panel lists the files the open document links to, and checks the folder it shows for links that point to a file that is not there (desktop).
 
 <p align="center">
-  <img src="docs/images/linked-files.png" alt="AgentEd showing progressive-disclosure.md, a knowledge file, with its YAML metadata open above the text, links in the text and a table; the Files panel lists the Markdown files of the folder, reports no broken links in 11 files, and lists nine files under Links to.">
+  <img src="docs/images/linked-files.png" alt="AgentEd showing progressive-disclosure.md, a knowledge file, with links in the text and a table; the Files panel lists the Markdown files of the folder, reports no broken links in 11 files, and lists nine files under Links to.">
 </p>
 
 ## Installation
