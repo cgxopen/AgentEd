@@ -182,7 +182,7 @@ async function start(path: string | null): Promise<Window> {
     setFilename: () => {},
     updateCloseEnabled: () => {},
     sidebar,
-    statusbar: { refresh: () => {} },
+    statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
     frontmatterPanel: { refresh: () => {}, setVisible: () => {} },
   } as unknown as AppContext);
   // A click in the tree opens through the gate with the root it came from.

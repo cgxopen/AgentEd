@@ -85,7 +85,7 @@ function makeActions(state: AppState): DocumentActions {
     },
     updateCloseEnabled: () => {},
     sidebar: { hide: () => {} },
-    statusbar: { refresh: () => {} },
+    statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
     frontmatterPanel: { refresh: vi.fn(), setVisible: vi.fn(), reveal: vi.fn() },
   } as unknown as AppContext;
   return createDocumentActions(ctx);

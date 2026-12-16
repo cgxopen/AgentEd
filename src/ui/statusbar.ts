@@ -1,6 +1,10 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { AppState } from '../app/state';
+import { markdownOf } from '../editor/document-markdown';
+import { DEFAULT_LINE_CONVENTIONS } from '../formats/line-conventions';
+import type { MarkdownDocument } from '../formats/types';
+import { fileAsSaved, PAUSE_MS, type QuickCount, TokenFigure, tooltipFor } from './token-count';
 
 type TiktokenEncoder = { encode: (text: string) => number[] };
 
@@ -36,6 +40,47 @@ function countTokens(text: string): number {
 
 export interface Statusbar {
   refresh: () => void;
+  /**
+   * A document took the place of the last (#848): an open, a reload, New, a
+   * template, Close or a help. `openMs` is how long the open took to put the
+   * read text into the editor, `null` where nothing was read. The file is
+   * counted after the document is drawn, unless the open passed its bound.
+   */
+  documentArrived: (openMs: number | null) => void;
+  /**
+   * A save has serialized the document, in `serializerMs` (#848). Gives back
+   * what to call with the text the save wrote, once it is on disk: the file
+   * is counted from that text, at the next turn, with no serializer of its own.
+   */
+  saving: (serializerMs: number) => (writtenText: string) => void;
+}
+
+/** The time and the turns the count waits for; a test drives its own (#848). */
+export interface CountClock {
+  now(): number;
+  setTimeout(run: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+  /** Run after the next frame is drawn. */
+  afterDraw(run: () => void): void;
+}
+
+const browserClock: CountClock = {
+  now: () => performance.now(),
+  setTimeout: (run, ms) => window.setTimeout(run, ms),
+  clearTimeout: (id) => window.clearTimeout(id as number),
+  afterDraw: (run) => requestAnimationFrame(() => window.setTimeout(run, 0)),
+};
+
+/** What the file count reads besides the editor; all optional, for the rows that need none. */
+export interface CountOptions {
+  /**
+   * The document as a save would build it now. The application passes
+   * `buildDocument`, so line endings, byte order mark and the lines under the
+   * block are those of the file; left out, the document is the metadata
+   * block and the body with LF.
+   */
+  readonly document?: () => MarkdownDocument;
+  readonly clock?: CountClock;
 }
 
 /** Counts derived from the document text, as R-C12 lists them. */
@@ -93,9 +138,11 @@ export function metadataBlockText(frontmatter: string | null): string {
  *  - **characters** of the text shown, the partings not counted, which is
  *    `textContent`: the same figure as before #843;
  *  - **tokens** of the metadata block as the file writes it, then the text
- *    shown (R-A1). The marks of Markdown are not counted: counting the file
- *    as saved would run the serializer at every keystroke, measured on #843
- *    at 113 ms on REQUIREMENTS.md.
+ *    shown: the quick count. The marks of Markdown are not in it: counting
+ *    the file as saved runs the serializer, measured on #843 at 113 ms on
+ *    REQUIREMENTS.md, too slow for a keystroke. Since #848 the header shows
+ *    the file counted at an open, a pause and a save, and the quick count
+ *    only moves that figure between two counts (`./token-count.ts`).
  */
 export function countDocument(doc: ProseMirrorNode, frontmatter: string | null): DocumentCounts {
   const shown = shownText(doc);
@@ -111,7 +158,11 @@ function plural(count: number, unit: string): string {
   return `${count.toLocaleString()} ${unit}${count === 1 ? '' : 's'}`;
 }
 
-export function setupStatusbar(editor: Editor, metadata: MetadataSource): Statusbar {
+export function setupStatusbar(
+  editor: Editor,
+  metadata: MetadataSource,
+  options: CountOptions = {},
+): Statusbar {
   // Non-null: these live in index.html, and header-button-family.test.ts reads
   // all four out of it. A missing one throws at the first refresh, below, rather
   // than silently dropping a count (#33).
@@ -119,23 +170,61 @@ export function setupStatusbar(editor: Editor, metadata: MetadataSource): Status
   const tokenUnitEl = document.getElementById('token-unit')!;
   const wordCountEl = document.getElementById('word-count')!;
   const charCountEl = document.getElementById('char-count')!;
+  const clock = options.clock ?? browserClock;
+  const documentNow =
+    options.document ??
+    ((): MarkdownDocument => ({
+      frontmatterRaw: metadata.frontmatter,
+      markdownBody: markdownOf(editor.state),
+      images: [],
+      rootPath: 'untitled.md',
+      byteOrderMark: false,
+      bodyLead: '',
+      lineConventions: DEFAULT_LINE_CONVENTIONS,
+    }));
 
+  const figure = new TokenFigure();
   // Counted at each refresh, so a change of the block can tell whether a
   // refresh has already run since it was asked.
   let refreshes = 0;
+  // Counted at each edit and each arrival, so a count that waited for a turn
+  // knows whether its document is still the one it read (#848).
+  let edits = 0;
+  let arrivals = 0;
+  let pause: unknown = null;
+  // The tokens of the block alone, asked again only when the block or the
+  // encoder changes, so the quick count of a keystroke costs what it did.
+  let block = { frontmatter: undefined as string | null | undefined, loaded: false, tokens: 0 };
+
+  function quickCount(): { quick: QuickCount; words: number; chars: number } {
+    const frontmatter = metadata.frontmatter;
+    const { tokens, words, chars } = countDocument(editor.state.doc, frontmatter);
+    const loaded = encoder !== null;
+    if (block.frontmatter !== frontmatter || block.loaded !== loaded) {
+      block = { frontmatter, loaded, tokens: countTokens(metadataBlockText(frontmatter)) };
+    }
+    return { quick: { all: tokens, block: block.tokens }, words, chars };
+  }
 
   function refresh() {
     refreshes += 1;
-    const { tokens, words, chars } = countDocument(editor.state.doc, metadata.frontmatter);
-
-    const tokensFmt = tokens.toLocaleString();
-
-    tokenNumberEl.textContent = tokensFmt;
-    // Same tooltip on number + unit, so hovering either names the encoding
-    // and what is counted (#843).
-    const tooltip = `${tokensFmt} tokens (${ENCODER_NAME}) in the metadata and the text shown`;
-    tokenNumberEl.title = tooltip;
-    tokenUnitEl.title = tooltip;
+    const { quick, words, chars } = quickCount();
+    const shown = figure.figure(quick, encoder !== null);
+    if (shown.tokens === null) {
+      // The count of a document just opened, still to come after its first
+      // frame: the placeholder of the page, not a figure that would jump.
+      tokenNumberEl.textContent = '–';
+      tokenNumberEl.title = '– tokens';
+      tokenUnitEl.title = '– tokens';
+    } else {
+      const tokensFmt = shown.tokens.toLocaleString();
+      tokenNumberEl.textContent = tokensFmt;
+      // Same tooltip on number + unit, so hovering either names the encoding
+      // and what is counted, and since #848 the state of the figure.
+      const tooltip = tooltipFor(shown.state, tokensFmt, ENCODER_NAME);
+      tokenNumberEl.title = tooltip;
+      tokenUnitEl.title = tooltip;
+    }
 
     // Word and character counts are visible text, not tooltip-only: they are
     // part of the header per R-C12, and the overflow popover clones the label
@@ -144,8 +233,93 @@ export function setupStatusbar(editor: Editor, metadata: MetadataSource): Status
     charCountEl.textContent = plural(chars, 'character');
   }
 
-  void loadEncoder().then(refresh).catch(console.error);
-  editor.on('update', refresh);
+  /** Count the file now, if the rules allow it: at open and at a pause. */
+  function countIfAllowed(): void {
+    if (encoder === null) return;
+    const { quick } = quickCount();
+    if (figure.mayCount()) {
+      const started = clock.now();
+      const exact = encoder.encode(fileAsSaved(documentNow())).length;
+      figure.counted(exact, clock.now() - started, quick, false);
+    }
+    refresh();
+  }
+
+  // When a paste or a drop began, until the update it brings (#848): one that
+  // took longer than the bound of an open makes the document large. Let go at
+  // the next turn, so a paste the editor refused does not time the next key.
+  let reading: number | null = null;
+  function startReading(): void {
+    reading = clock.now();
+    clock.setTimeout(() => {
+      reading = null;
+    }, 0);
+  }
+  const host = editor.view.dom.parentElement;
+  host?.addEventListener('paste', startReading, true);
+  host?.addEventListener('drop', startReading, true);
+
+  function edited(): void {
+    edits += 1;
+    if (reading !== null) {
+      figure.pasted(clock.now() - reading);
+      reading = null;
+    }
+    figure.edit();
+    if (pause !== null) clock.clearTimeout(pause);
+    pause = clock.setTimeout(() => {
+      pause = null;
+      countIfAllowed();
+    }, PAUSE_MS);
+    refresh();
+  }
+
+  function documentArrived(openMs: number | null): void {
+    arrivals += 1;
+    if (pause !== null) clock.clearTimeout(pause);
+    pause = null;
+    figure.arrive(openMs);
+    refresh();
+    const arrival = arrivals;
+    clock.afterDraw(() => {
+      if (arrival === arrivals) countIfAllowed();
+    });
+  }
+
+  function saving(serializerMs: number): (writtenText: string) => void {
+    const { quick } = quickCount();
+    const editsThen = edits;
+    const arrival = arrivals;
+    return (writtenText) => {
+      clock.setTimeout(() => {
+        if (arrival !== arrivals || encoder === null) return;
+        const started = clock.now();
+        const exact = encoder.encode(writtenText).length;
+        const sinceSerialized = edits !== editsThen;
+        figure.counted(exact, serializerMs + (clock.now() - started), quick, sinceSerialized);
+        // Nothing typed since the save serialized: the pause still to come
+        // would count the same text again.
+        if (!sinceSerialized && pause !== null) {
+          clock.clearTimeout(pause);
+          pause = null;
+        }
+        refresh();
+      }, 0);
+    };
+  }
+
+  // The figure of a document that arrived before the encoder was there is
+  // counted once it is (#848); until then the figure says it is estimated.
+  void loadEncoder()
+    .then(() => {
+      refresh();
+      const arrival = arrivals;
+      clock.afterDraw(() => {
+        if (arrival === arrivals) countIfAllowed();
+      });
+    })
+    .catch(console.error);
+  editor.on('update', edited);
   // A block typed in the panel, inserted from the menu or cleared reaches no
   // editor update, so it asks for a refresh of its own (#843). Taken after the
   // writer has finished, and left out when a refresh ran meanwhile: an open,
@@ -154,12 +328,12 @@ export function setupStatusbar(editor: Editor, metadata: MetadataSource): Status
   metadata.onFrontmatterChange(() => {
     const seen = refreshes;
     queueMicrotask(() => {
-      if (refreshes === seen) refresh();
+      if (refreshes === seen) edited();
     });
   });
   refresh();
 
-  return { refresh };
+  return { refresh, documentArrived, saving };
 }
 
 /**

@@ -349,7 +349,7 @@ describe('#178 — a document opened from the tree, and the tree afterwards', ()
       setFilename: () => {},
       updateCloseEnabled: () => {},
       sidebar,
-      statusbar: { refresh: () => {} },
+      statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
       frontmatterPanel: { refresh: () => {}, setVisible: () => {} },
     } as unknown as AppContext);
   });

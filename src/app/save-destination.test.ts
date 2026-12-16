@@ -171,7 +171,7 @@ function makeCtx(state: AppState): AppContext {
     reporter: { dialog: vi.fn(async () => {}) },
     setMarkdown: vi.fn(),
     getMarkdown: () => DOCUMENT,
-    statusbar: { refresh: vi.fn() },
+    statusbar: { refresh: vi.fn(), documentArrived: () => {}, saving: () => () => {} },
     sidebar: { hide: vi.fn(), showTree: vi.fn() },
     frontmatterPanel: { refresh: vi.fn(), setVisible: vi.fn() },
     refreshSidebar: vi.fn(async () => {}),

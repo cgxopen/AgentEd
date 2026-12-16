@@ -369,7 +369,7 @@ function makeActions(state: AppState, panel: FrontmatterPanel): DocumentActions 
     setFilename: () => {},
     updateCloseEnabled: () => {},
     sidebar: { hide: () => {} },
-    statusbar: { refresh: () => {} },
+    statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
     frontmatterPanel: panel,
   } as unknown as AppContext;
   return createDocumentActions(ctx);

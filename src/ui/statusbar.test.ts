@@ -6,6 +6,7 @@ import type { PredictablePasteStorage } from '../editor/paste';
 import { createEditor, type EditorInstance } from '../editor/setup';
 import { assembleMarkdown } from '../formats/frontmatter';
 import { DEFAULT_LINE_CONVENTIONS } from '../formats/line-conventions';
+import { drivenClock } from '../test-support/count-clock';
 import {
   countDocument,
   type MetadataSource,
@@ -13,12 +14,19 @@ import {
   setupStatusbar,
   shownText,
 } from './statusbar';
+import { COUNT_BOUND_MS, OPEN_BOUND_MS, PAUSE_MS } from './token-count';
 
 // Deterministic, fast stand-in for the real BPE data (~2 MB): one token per
 // whitespace-separated chunk. Every row but one counts through it; the row
 // under `the real encoder` below takes it away and counts with cl100k_base.
+// `cost.spend` is called at every encode, so a row can make a count take as
+// long as it needs on its driven clock (#848).
+const cost = vi.hoisted(() => ({ spend: (_text: string): void => {} }));
 vi.mock('gpt-tokenizer/encoding/cl100k_base', () => ({
-  encode: (text: string) => (text.trim() === '' ? [] : text.trim().split(/\s+/)),
+  encode: (text: string) => {
+    cost.spend(text);
+    return text.trim() === '' ? [] : text.trim().split(/\s+/);
+  },
 }));
 
 const HEADER_MARKUP = `
@@ -66,15 +74,16 @@ beforeEach(() => {
 });
 
 // The encoder loads once per module, at the first statusbar, and until then the
-// counts fall back to a length estimate: `alpha` reads 2 there and 1 through
-// the stand-in. Waited for here, so no row depends on the order of the rows.
+// figure is a length estimate. Waited for here, so no row depends on the order of the rows.
 beforeAll(async () => {
   document.body.innerHTML = HEADER_MARKUP;
-  setupStatusbar(editorWith('alpha').editor, noBlock());
-  await vi.waitFor(() => expect(el('token-number').textContent).toBe('1'));
+  setupStatusbar(editorWith('alpha').editor, noBlock(), { clock: drivenClock().clock });
+  // Loaded, the figure waits for a frame no one draws here: the placeholder.
+  await vi.waitFor(() => expect(el('token-number').title).toBe('– tokens'));
 });
 
 afterEach(() => {
+  cost.spend = () => {};
   for (const instance of instances) instance.destroy();
   instances = [];
   document.body.innerHTML = '';
@@ -169,26 +178,65 @@ describe('countDocument — the metadata block in the token count (#843)', () =>
   });
 });
 
+/**
+ * A statusbar over a real editor holding `markdown`, on a clock the row
+ * drives (#848). The encoder of the module is loaded by `beforeAll`; its
+ * `then` still waits for a turn, and the count it asks for waits for a frame,
+ * which `draw` gives.
+ */
+async function shown(markdown: string, metadata: MetadataSource = noBlock()) {
+  const driven = drivenClock();
+  const instance = editorWith(markdown);
+  const statusbar = setupStatusbar(instance.editor, metadata, { clock: driven.clock });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  driven.draw();
+  return { instance, statusbar, driven };
+}
+
+/**
+ * The text of a count of the file, not of the quick count of a keystroke:
+ * only the file holds the mark of the heading of `HEADING_AND_TWO`.
+ */
+const isFile = (text: string) => text.includes('# Titlu');
+
+/** How many times the file of `HEADING_AND_TWO` is counted from now on. */
+function encodes(): { count: number } {
+  const seen = { count: 0 };
+  cost.spend = (text) => {
+    if (isFile(text)) seen.count += 1;
+  };
+  return seen;
+}
+
+/** Each count of the file takes `ms` on the driven clock. */
+function filesTake(driven: ReturnType<typeof drivenClock>, ms: number): void {
+  cost.spend = (text) => {
+    if (isFile(text)) driven.spend(ms);
+  };
+}
+
+const tooltip = () => el('token-number').title;
+
 describe('setupStatusbar — R-C12 counts', () => {
-  it('renders token, word and character counts as visible text', () => {
-    setupStatusbar(editorWith('alpha beta gamma').editor, noBlock());
+  it('renders token, word and character counts as visible text', async () => {
+    await shown('alpha beta gamma');
 
     expect(el('token-number').textContent).not.toBe('–');
     expect(el('word-count').textContent).toBe('3 words');
     expect(el('char-count').textContent).toBe('16 characters');
   });
 
-  it('counts a heading and two paragraphs as six words in the header (#843)', () => {
-    setupStatusbar(editorWith(HEADING_AND_TWO).editor, noBlock());
+  it('counts a heading and two paragraphs as six words, and the file as seven tokens (#843, #848)', async () => {
+    await shown(HEADING_AND_TWO);
 
-    expect(el('token-number').textContent).toBe('6');
+    // The stand-in counts `#` of the heading too: the file, not the text shown.
+    expect(el('token-number').textContent).toBe('7');
     expect(el('word-count').textContent).toBe('6 words');
     expect(el('char-count').textContent).toBe('31 characters');
   });
 
-  it('updates all three counts at a keystroke', () => {
-    const instance = editorWith('alpha');
-    setupStatusbar(instance.editor, noBlock());
+  it('updates all three counts at a keystroke', async () => {
+    const { instance } = await shown('alpha');
 
     typeAtEndOfFirstBlock(instance, ' beta');
 
@@ -197,9 +245,8 @@ describe('setupStatusbar — R-C12 counts', () => {
     expect(el('char-count').textContent).toBe('10 characters');
   });
 
-  it('a heading of one word typed above a paragraph adds one word (#843)', () => {
-    const instance = editorWith('# \n\nalpha beta');
-    setupStatusbar(instance.editor, noBlock());
+  it('a heading of one word typed above a paragraph adds one word (#843)', async () => {
+    const { instance } = await shown('# \n\nalpha beta');
     expect(el('word-count').textContent).toBe('2 words');
 
     typeAtEndOfFirstBlock(instance, 'Titlu');
@@ -207,38 +254,36 @@ describe('setupStatusbar — R-C12 counts', () => {
     expect(el('word-count').textContent).toBe('3 words');
   });
 
-  it('shows zeroes on an empty document rather than a placeholder', () => {
-    setupStatusbar(editorWith('').editor, noBlock());
+  it('shows zeroes on an empty document rather than a placeholder', async () => {
+    await shown('');
 
     expect(el('token-number').textContent).toBe('0');
     expect(el('word-count').textContent).toBe('0 words');
     expect(el('char-count').textContent).toBe('0 characters');
   });
 
-  it('refresh() recomputes on demand, for callers that load a document', () => {
-    const instance = editorWith('alpha beta gamma');
-    const statusbar = setupStatusbar(instance.editor, noBlock());
+  it('refresh() recomputes on demand, for callers that load a document', async () => {
+    const { instance, statusbar } = await shown('alpha beta gamma');
 
-    // Simulates document-actions/editor-document, which refresh outside editor updates.
     instance.setMarkdown('one two');
     statusbar.refresh();
 
     expect(el('word-count').textContent).toBe('2 words');
   });
 
-  it('names the encoding and what is counted in the token tooltip (#843)', () => {
-    setupStatusbar(editorWith('alpha').editor, noBlock());
+  it('names the encoding and what is counted in the token tooltip (#843, #848)', async () => {
+    await shown('alpha');
 
-    const tooltip = '1 tokens (cl100k_base) in the metadata and the text shown';
-    expect(el('token-number').title).toBe(tooltip);
-    expect(el('token-unit').title).toBe(tooltip);
+    const words = '1 tokens (cl100k_base) in the file as it would be saved';
+    expect(el('token-number').title).toBe(words);
+    expect(el('token-unit').title).toBe(words);
   });
 });
 
 describe('setupStatusbar — the metadata block written outside the editor (#843)', () => {
   it('a block added, typed in and removed through AppState moves the token count', async () => {
     const state = new AppState();
-    setupStatusbar(editorWith('alpha beta').editor, state);
+    await shown('alpha beta', state);
     expect(el('token-number').textContent).toBe('2');
 
     state.frontmatter = 'title: x';
@@ -268,9 +313,7 @@ describe('setupStatusbar — the metadata block written outside the editor (#843
         listener = cb;
       },
     };
-    const statusbar = setupStatusbar(editorWith('alpha').editor, metadata);
-    // The refresh that follows the encoder load is taken first.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const { statusbar } = await shown('alpha', metadata);
     reads = 0;
 
     // As an open does: the block is written, then the route refreshes.
@@ -294,17 +337,189 @@ describe('setupStatusbar — the metadata block written outside the editor (#843
   });
 });
 
-describe('the real encoder (#843)', () => {
-  it('counts cl100k_base tokens of the block and the parted text of a real document', async () => {
+describe('the figure of the file and its states (#848)', () => {
+  it('a document just arrived shows the placeholder until its first frame is drawn', async () => {
+    const { statusbar, driven } = await shown(HEADING_AND_TWO);
+
+    statusbar.documentArrived(10);
+    expect(el('token-number').textContent).toBe('–');
+    expect(tooltip()).toBe('– tokens');
+
+    driven.draw();
+    expect(el('token-number').textContent).toBe('7');
+    expect(tooltip()).toBe('7 tokens (cl100k_base) in the file as it would be saved');
+  });
+
+  it('a keystroke moves the figure and says so, and a pause counts the file again', async () => {
+    const { instance, driven } = await shown(HEADING_AND_TWO);
+
+    typeAtEndOfFirstBlock(instance, ' nou');
+    expect(el('token-number').textContent).toBe('8');
+    expect(tooltip()).toBe(
+      'About 8 tokens (cl100k_base) in the file as it would be saved, counted again when you pause',
+    );
+
+    driven.advance(PAUSE_MS - 1);
+    expect(tooltip()).toMatch(/^About /);
+
+    driven.advance(1);
+    expect(tooltip()).toBe('8 tokens (cl100k_base) in the file as it would be saved');
+  });
+
+  it('a keystroke inside the pause starts it again', async () => {
+    const { instance, driven } = await shown(HEADING_AND_TWO);
+    const seen = encodes();
+
+    typeAtEndOfFirstBlock(instance, ' b');
+    driven.advance(PAUSE_MS - 1);
+    typeAtEndOfFirstBlock(instance, 'c');
+    driven.advance(PAUSE_MS - 1);
+    expect(seen.count).toBe(0);
+
+    driven.advance(1);
+    expect(seen.count).toBe(1);
+  });
+
+  it('an open past its bound is large: the quick count, and no count after the frame', async () => {
+    const { statusbar, driven } = await shown(HEADING_AND_TWO);
+    const seen = encodes();
+
+    statusbar.documentArrived(OPEN_BOUND_MS + 1);
+    driven.draw();
+
+    expect(seen.count).toBe(0);
+    expect(el('token-number').textContent).toBe('6');
+    expect(tooltip()).toBe(
+      'About 6 tokens (cl100k_base) in the metadata and the text shown. The whole file is counted when you save',
+    );
+  });
+
+  it('an open of exactly its bound is counted after the frame', async () => {
+    const { statusbar, driven } = await shown(HEADING_AND_TWO);
+
+    statusbar.documentArrived(OPEN_BOUND_MS);
+    driven.draw();
+
+    expect(el('token-number').textContent).toBe('7');
+  });
+
+  it('a large document is not counted at a pause', async () => {
+    const { instance, statusbar, driven } = await shown(HEADING_AND_TWO);
+    statusbar.documentArrived(OPEN_BOUND_MS + 1);
+    driven.draw();
+    const seen = encodes();
+
+    typeAtEndOfFirstBlock(instance, ' nou');
+    driven.advance(PAUSE_MS);
+
+    expect(seen.count).toBe(0);
+    expect(tooltip()).toMatch(/in the metadata and the text shown/);
+  });
+
+  it('a save counts the text it wrote, at the next turn, and a slow count keeps it large', async () => {
+    const { instance, statusbar, driven } = await shown(HEADING_AND_TWO);
+    statusbar.documentArrived(OPEN_BOUND_MS + 1);
+    driven.draw();
+
+    const written = statusbar.saving(COUNT_BOUND_MS - 5);
+    written('# Titlu\n\nUn paragraf scurt\n\nAl doilea\n');
+    expect(tooltip()).toMatch(/in the metadata and the text shown/);
+    filesTake(driven, 10);
+    driven.advance(0);
+    expect(el('token-number').textContent).toBe('7');
+    expect(tooltip()).toBe('7 tokens (cl100k_base) in the file as it would be saved');
+
+    typeAtEndOfFirstBlock(instance, ' nou');
+    expect(tooltip()).toBe(
+      'About 8 tokens (cl100k_base) in the file as it would be saved, counted again when you save',
+    );
+  });
+
+  it('a save whose count takes no longer than the bound ends the large state', async () => {
+    const { instance, statusbar, driven } = await shown(HEADING_AND_TWO);
+    statusbar.documentArrived(OPEN_BOUND_MS + 1);
+    driven.draw();
+
+    statusbar.saving(COUNT_BOUND_MS - 5)('# Titlu\n\nUn paragraf scurt\n\nAl doilea\n');
+    filesTake(driven, 5);
+    driven.advance(0);
+    typeAtEndOfFirstBlock(instance, ' nou');
+
+    expect(tooltip()).toMatch(/counted again when you pause$/);
+  });
+
+  it('a count at a pause past the bound stops the counts at the next pauses', async () => {
+    const { instance, driven } = await shown(HEADING_AND_TWO);
+    filesTake(driven, COUNT_BOUND_MS + 1);
+    typeAtEndOfFirstBlock(instance, ' nou');
+    driven.advance(PAUSE_MS);
+    const seen = encodes();
+
+    typeAtEndOfFirstBlock(instance, ' alt');
+    driven.advance(PAUSE_MS);
+
+    expect(seen.count).toBe(0);
+    expect(el('token-number').textContent).toBe('9');
+    expect(tooltip()).toMatch(/counted again when you save$/);
+  });
+
+  it('a paste that takes longer than the bound of an open makes the document large', async () => {
+    const { instance, driven } = await shown(HEADING_AND_TWO);
+    const seen = encodes();
+
+    instance.editor.view.dom.parentElement?.dispatchEvent(new Event('paste'));
+    driven.spend(OPEN_BOUND_MS + 1);
+    typeAtEndOfFirstBlock(instance, ' lipit');
+    driven.advance(PAUSE_MS);
+
+    expect(seen.count).toBe(0);
+    expect(tooltip()).toMatch(/counted again when you save$/);
+  });
+
+  it('a paste within the bound is counted at the pause', async () => {
+    const { instance, driven } = await shown(HEADING_AND_TWO);
+
+    instance.editor.view.dom.parentElement?.dispatchEvent(new Event('drop'));
+    driven.spend(OPEN_BOUND_MS);
+    typeAtEndOfFirstBlock(instance, ' lipit');
+    driven.advance(PAUSE_MS);
+
+    expect(tooltip()).toBe('8 tokens (cl100k_base) in the file as it would be saved');
+  });
+
+  it('a document emptied reads 0, and the undo back reads the figure counted', async () => {
+    const { instance } = await shown(HEADING_AND_TWO);
+    const { state, view } = instance.editor;
+
+    view.dispatch(state.tr.delete(0, state.doc.content.size));
+    expect(el('token-number').textContent).toBe('0');
+
+    instance.editor.commands.undo();
+    expect(el('token-number').textContent).toBe('7');
+  });
+});
+
+describe('the real encoder (#843, #848)', () => {
+  it('estimates from the length before it loads, then counts the file as saved', async () => {
     vi.doUnmock('gpt-tokenizer/encoding/cl100k_base');
     vi.resetModules();
     const real = await import('./statusbar');
-    real.setupStatusbar(editorWith(HEADING_AND_TWO).editor, noBlock('title: Titlu'));
+    const driven = drivenClock();
+    real.setupStatusbar(editorWith(HEADING_AND_TWO).editor, noBlock('title: Titlu'), {
+      clock: driven.clock,
+    });
+    expect(tooltip()).toMatch(/^About \d+ tokens, estimated from the length of the text$/);
 
-    // 21 is cl100k_base over `---\ntitle: Titlu\n---\nTitlu\nUn paragraf
-    // scurt\nAl doilea`; the joined text of before #843 gives 12 with the
-    // block left out, and the length estimate before the encoder loads, 14.
-    await vi.waitFor(() => expect(el('token-number').textContent).toBe('21'), { timeout: 10000 });
+    // 23 is cl100k_base over the file `---\ntitle: Titlu\n---\n# Titlu\n\nUn
+    // paragraf scurt\n\nAl doilea\n`; the block and the parted text of #843
+    // give 21, the joined text of before #843 12.
+    await vi.waitFor(
+      () => {
+        driven.draw();
+        expect(el('token-number').textContent).toBe('23');
+      },
+      { timeout: 10000 },
+    );
   });
 });
 

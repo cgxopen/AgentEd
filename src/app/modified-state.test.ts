@@ -100,7 +100,7 @@ function rig(state = new AppState(), panel?: FrontmatterPanel): Rig {
     setFilename: () => {},
     updateCloseEnabled: () => {},
     sidebar: { hide: () => {} },
-    statusbar: { refresh: () => {} },
+    statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
     frontmatterPanel: panel ?? { refresh: () => {}, setVisible: () => {}, reveal: () => {} },
   } as unknown as AppContext;
   current = { state, editor, ctx, actions: createDocumentActions(ctx) };

@@ -128,7 +128,11 @@ beforeEach(() => {
     setFilename: () => {},
     updateCloseEnabled: () => {},
     sidebar: { hide: () => {} },
-    statusbar: { refresh: () => badges.refreshImages() },
+    statusbar: {
+      refresh: () => badges.refreshImages(),
+      documentArrived: () => badges.refreshImages(),
+      saving: () => () => {},
+    },
     frontmatterPanel: { refresh: () => {}, setVisible: () => {} },
   } as unknown as AppContext;
   actions = createDocumentActions(ctx);
