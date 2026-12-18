@@ -499,6 +499,56 @@ describe('the figure of the file and its states (#848)', () => {
   });
 });
 
+describe('the guards of a count that waits for a turn (#848)', () => {
+  it('a save count that lands after another document arrived is not the figure of that document', async () => {
+    const { instance, statusbar, driven } = await shown(HEADING_AND_TWO);
+
+    // Save chosen in the Unsaved changes dialog, then the next document
+    // shown: it arrives before the turn the save count waits for.
+    statusbar.saving(5)('# Titlu\n\nUn paragraf scurt\n\nAl doilea\n');
+    instance.setMarkdown('one two');
+    statusbar.documentArrived(10);
+    driven.advance(0);
+
+    expect(el('token-number').textContent).toBe('–');
+    expect(tooltip()).toBe('– tokens');
+
+    driven.draw();
+    expect(el('token-number').textContent).toBe('2');
+  });
+
+  it('a keystroke while the write of a save is in flight leaves the figure moved, and the pause still runs', async () => {
+    const { instance, statusbar, driven } = await shown(HEADING_AND_TWO);
+    typeAtEndOfFirstBlock(instance, ' nou');
+
+    const written = statusbar.saving(5);
+    typeAtEndOfFirstBlock(instance, ' alt');
+    written('# Titlu nou\n\nUn paragraf scurt\n\nAl doilea\n');
+    driven.advance(0);
+
+    expect(el('token-number').textContent).toBe('9');
+    expect(tooltip()).toMatch(/counted again when you pause$/);
+
+    driven.advance(PAUSE_MS);
+    expect(tooltip()).toBe('9 tokens (cl100k_base) in the file as it would be saved');
+  });
+
+  it('a paste that brings no update in its own turn does not time the next keystroke', async () => {
+    const { instance, driven } = await shown(HEADING_AND_TWO);
+    const seen = encodes();
+
+    // An image pasted, or a paste the editor refused: no update follows.
+    instance.editor.view.dom.parentElement?.dispatchEvent(new Event('paste'));
+    driven.advance(0);
+    driven.spend(OPEN_BOUND_MS + 1);
+    typeAtEndOfFirstBlock(instance, ' Z');
+    driven.advance(PAUSE_MS);
+
+    expect(seen.count).toBe(1);
+    expect(tooltip()).toBe('8 tokens (cl100k_base) in the file as it would be saved');
+  });
+});
+
 describe('the real encoder (#843, #848)', () => {
   it('estimates from the length before it loads, then counts the file as saved', async () => {
     vi.doUnmock('gpt-tokenizer/encoding/cl100k_base');
