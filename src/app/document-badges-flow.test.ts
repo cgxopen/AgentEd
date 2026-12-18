@@ -132,7 +132,7 @@ function rig(): Rig {
     setFilename: () => {},
     updateCloseEnabled: () => {},
     sidebar: { hide: () => {} },
-    statusbar: { refresh: () => {} },
+    statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
     frontmatterPanel: {
       refresh: panel.refresh,
       setVisible: () => panel.setVisible(shouldShowFrontmatterPanel(state)),

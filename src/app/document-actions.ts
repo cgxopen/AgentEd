@@ -84,7 +84,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     // or Close brought the closed document back. One address now, and
     // `document-load.ts` says why.
     ctx.setMarkdown('');
-    ctx.statusbar.refresh();
+    ctx.statusbar.documentArrived(null);
     ctx.frontmatterPanel.refresh();
     ctx.frontmatterPanel.setVisible(shouldShowFrontmatterPanel(ctx.state));
     clearImages();
@@ -194,7 +194,11 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     // be saved: nothing is written for either (#838, D).
     if (ctx.state.documentOnScreen !== screen) return false;
 
+    const serializing = performance.now();
     const document = buildDocument(ctx.state, ctx.getMarkdown);
+    // The time of the serializer, taken from the save itself, so the token
+    // count of the written text needs no run of its own (#848).
+    const counted = ctx.statusbar.saving(performance.now() - serializing);
     // Read in the same synchronous step as the serialization above, so it is
     // the document this save writes (#441). The write below is awaited, and a
     // keystroke landing during it must not count as saved.
@@ -259,6 +263,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     // still wrote the document, and the retry it invites must not find
     // AgentEd accusing itself of its own write.
     ctx.state.knownDiskText = result.writtenText;
+    counted(result.writtenText);
 
     // The snapshot is the document serialized above, not the editor now
     // (#441): anything typed while the write was in flight differs from it
@@ -376,7 +381,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     ctx.setMarkdown(under.body);
     ctx.frontmatterPanel.refresh();
     ctx.frontmatterPanel.setVisible(shouldShowFrontmatterPanel(ctx.state));
-    ctx.statusbar.refresh();
+    ctx.statusbar.documentArrived(null);
     // **The flag follows whether the seed has content** (#403, owner decision
     // of 2026-09-22). A seeded document holds text the user has not saved, so
     // it is modified; Blank Document holds nothing, and marking it would raise
@@ -401,7 +406,7 @@ export function createDocumentActions(ctx: AppContext): DocumentActions {
     ctx.setMarkdown(helpMarkdown(id));
     ctx.state.untitledName = HELP_TITLES[id];
     ctx.setFilename(HELP_TITLES[id]);
-    ctx.statusbar.refresh();
+    ctx.statusbar.documentArrived(null);
     ctx.state.markSaved(ctx.state.frontmatter);
   }
 

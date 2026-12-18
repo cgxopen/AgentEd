@@ -126,7 +126,7 @@ beforeEach(() => {
     setFilename: () => {},
     updateCloseEnabled: () => {},
     sidebar: { hide: () => {} },
-    statusbar: { refresh: () => {} },
+    statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
     frontmatterPanel: { refresh: () => {}, setVisible: () => {} },
   } as unknown as AppContext);
 });

@@ -34,7 +34,7 @@ To add a metadata block to a document, choose **Insert → Metadata**, then **Ag
 
 ## Counts and badges in the header
 
-The header at the top of the window shows counts for the document: an estimated token count to help gauge LLM context budget, and its words and characters. They change as you type. Point at the token count for details. The token count covers the metadata block and the text; the word and character counts cover the text alone.
+The header at the top of the window shows counts for the document: an estimated token count to help gauge LLM context budget, and its words and characters. They change as you type. Point at the token count for details. The token count is of the file as it would be saved, metadata and Markdown marks included, and is counted again when you pause typing; on a large file, when you save. The word and character counts cover the text alone.
 
 Badges appear beside them when they apply: **Images** when the document uses images, and **Links** when a link of the document to another file points to a file that is not there. Click **Images** for a summary of the images the document uses. Click **Links** for the list of those links; click a link in the list to go to it in the document. Under **Could not be checked**, the list also shows the links AgentEd could not answer for, and why, such as a link to a heading. Links to web pages are never checked. AgentEd checks the links when the document opens and when you save it, so a file moved or renamed since then is not shown until the next save. In a narrow window, some of these move into the list behind the three dots.
 

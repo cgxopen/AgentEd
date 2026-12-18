@@ -40,6 +40,7 @@ import type {
   PickedFile,
   PlatformIO,
 } from '../platform/types';
+import type { Statusbar } from '../ui/statusbar';
 
 export const DIR = '/d';
 export const A = `${DIR}/a.md`;
@@ -213,7 +214,16 @@ export async function settle(rounds = 30): Promise<void> {
   for (let i = 0; i < rounds; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-export function createWorld(): World {
+/** What a world may take in place of its stand-ins. */
+export interface WorldOptions {
+  /**
+   * The statusbar of the window, built over its editor and state. Left out,
+   * one that does nothing; the rows of #848 give the real one.
+   */
+  readonly statusbar?: (instance: EditorInstance, state: AppState) => Statusbar;
+}
+
+export function createWorld(options: WorldOptions = {}): World {
   holds.clear();
   met.clear();
   dialogOpen = false;
@@ -264,7 +274,11 @@ export function createWorld(): World {
     updateCloseEnabled: () => {},
     checkLinks: () => {},
     sidebar: { hide: () => {} },
-    statusbar: { refresh: () => {} },
+    statusbar: options.statusbar?.(instance, state) ?? {
+      refresh: () => {},
+      documentArrived: () => {},
+      saving: () => () => {},
+    },
     frontmatterPanel: { refresh: () => {}, setVisible: () => {} },
   } as unknown as AppContext);
   world = {

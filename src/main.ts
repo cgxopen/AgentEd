@@ -4,6 +4,7 @@ import { installCloseGuard } from './app/close-guard';
 import { createContext } from './app/context';
 import { createDocumentActions, type DocumentActions } from './app/document-actions';
 import { installDropGuard } from './app/drop-guard';
+import { buildDocument } from './app/editor-document';
 import { createErrorReporter } from './app/error-reporter';
 import { setupFileAssociation } from './app/file-association';
 import { createFolderLinkReport } from './app/folder-link-report';
@@ -172,7 +173,10 @@ state.markSaved(state.frontmatter);
 // docActions.
 let linkDialog!: LinkDialog;
 let imageDescription!: { readonly onImageDescription: () => void };
-ctx.statusbar = setupStatusbar(editor, state);
+// The token count reads the document as a save builds it (#848).
+ctx.statusbar = setupStatusbar(editor, state, {
+  document: () => buildDocument(state, getMarkdown),
+});
 setupSpellcheckToggle(state);
 const floatingToolbar = setupToolbar(editor, {
   onLink: () => linkDialog.open(),

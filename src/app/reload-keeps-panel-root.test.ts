@@ -138,7 +138,7 @@ beforeEach(() => {
     setFilename: () => {},
     updateCloseEnabled: () => {},
     sidebar,
-    statusbar: { refresh: () => {} },
+    statusbar: { refresh: () => {}, documentArrived: () => {}, saving: () => () => {} },
     frontmatterPanel: { refresh: () => {}, setVisible: () => {} },
   } as unknown as AppContext);
   sidebar.setOnOpenByHand((ticket) => {

@@ -88,9 +88,11 @@ export function applyPreparedDocument(
   registerStaged(prepared.display);
 
   ctx.setFilename(basename(path), path);
+  // Timed for the token count (#848): an open that took longer than its bound
+  // marks the file large, so it is not counted at open or at a pause.
+  const started = performance.now();
   ctx.setMarkdown(prepared.display.body);
-
-  ctx.statusbar.refresh();
+  ctx.statusbar.documentArrived(performance.now() - started);
   ctx.frontmatterPanel.refresh();
   ctx.frontmatterPanel.setVisible(shouldShowFrontmatterPanel(ctx.state));
   // What was just read is what is on disk: the snapshot the modified rule
