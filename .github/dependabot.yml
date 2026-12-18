@@ -56,6 +56,17 @@ updates:
       # By hand with its npm half, as one pull request (#520); the comment
       # beside the npm rule says why, and why security updates still arrive.
       - dependency-name: "tauri*"
+      # Pinned in Cargo.toml to the version Tauri already pulls, so that no
+      # crate is added; they move with Tauri, by hand (#873). Proposed alone,
+      # one adds a second copy of itself or fails to build: windows 0.101 was
+      # red at Build Windows, since the webview2-com Tauri ships is built on
+      # the windows it pulls (#865). Named with no versions, as Tauri is, so
+      # their security updates still arrive.
+      - dependency-name: windows
+      - dependency-name: webview2-com
+      - dependency-name: objc2
+      - dependency-name: webkit2gtk
+      - dependency-name: gtk
 
   # The workflows pin third-party actions to commit SHAs, so they never drift
   # and never receive a fix either unless something moves them. Dependabot
