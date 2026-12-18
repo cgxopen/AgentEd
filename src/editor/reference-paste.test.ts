@@ -1,4 +1,6 @@
+import { marked } from 'marked';
 import { afterEach, describe, expect, it } from 'vitest';
+import { holdsTheRepair } from './markdown/code-span-mask';
 import { createEditor, type EditorInstance } from './setup';
 
 /**
@@ -133,5 +135,42 @@ describe('a reference link pasted (#570, review of #589)', () => {
     });
     editor.editor.view.dispatch(editor.editor.state.tr.insertText('c', at, at + 1));
     expect(editor.getMarkdown()).toBe('See [aa][docs].\n\n[docs]: https://c.example');
+  });
+});
+
+describe('a kept link pasted reads its bytes with the repair of the code-span mask (#870)', () => {
+  it('reaches the lexing of keepsKept with a span holding a backslash before a bold', () => {
+    // A link to an address the editor does not make live is a kept link
+    // (#564); written as a full reference, its mark carries the label, and a
+    // paste asks keepsKept, which lexes the bytes of the link. Every lexing
+    // made from there is recorded, with whether it held the repaired rules.
+    const reads: boolean[] = [];
+    const lexer = marked.Lexer.prototype as unknown as {
+      inlineTokens: (
+        this: { tokenizer: { rules: { inline: Record<string, unknown> } } },
+        ...rest: unknown[]
+      ) => unknown;
+    };
+    const inlineTokens = lexer.inlineTokens;
+    lexer.inlineTokens = function (...rest) {
+      if ((new Error().stack ?? '').includes('keepsKept'))
+        reads.push(holdsTheRepair(this.tokenizer.rules.inline));
+      return inlineTokens.apply(this, rest);
+    };
+    let written = '';
+    try {
+      const doc = 'See [x `\\` **d** y][chat].\n\n[chat]: irc://x\n';
+      const html = copy(editorWith(doc), 'd');
+      const target = editorWith('Here.\n\n[chat]: irc://x\n');
+      pasteCopy(target, html, 'd');
+      written = target.getMarkdown();
+    } finally {
+      lexer.inlineTokens = inlineTokens;
+    }
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.every(Boolean)).toBe(true);
+    // The copy holds a part of the text of the kept link, so it is written as
+    // its text, as an edit of that text is (#564, option i of #468).
+    expect(written).toBe('Here.**d**\n\n[chat]: irc://x');
   });
 });
