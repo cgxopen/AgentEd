@@ -72,6 +72,7 @@ AgentEd helps you prepare documents for use with AI tools. **It does not include
 
 - **macOS**: macOS shows **“AgentEd” Not Opened**. Click **Done**, open **System Settings → Privacy & Security**, and click **Open Anyway** — available for about an hour after the blocked attempt. Do not choose **Move to Trash**.
 - **Windows**: if SmartScreen shows **Windows protected your PC** and you have verified the source, select **More info → Run anyway**.
+- **Windows 11 with Smart App Control on**: Smart App Control blocks unsigned apps it does not recognize, AgentEd included. See [Windows installation](#windows-installation) before you download.
 
 Full steps: [Installation](#installation), or the illustrated [installation guide](https://agentedapp.com/installation-help.html).
 
@@ -149,6 +150,8 @@ Run `AgentEd_1.1.1_x64-setup.exe`.
 The installer is not digitally signed. If Microsoft Defender SmartScreen displays **Windows protected your PC**, and you have verified the source and choose to continue, select **More info → Run anyway**, if that option is available.
 
 **Unknown publisher** may also appear in a separate Windows permission prompt, including User Account Control (UAC). This is not the SmartScreen dialog and does not have the same buttons. It means Windows cannot verify the publisher’s identity.
+
+**Smart App Control.** Smart App Control is a Windows 11 protection that blocks apps that are not digitally signed, unless Microsoft already recognizes them as safe. AgentEd is not signed yet, so while Smart App Control is on, it blocks both the installer and AgentEd itself, and Windows does not offer **Run anyway**. To see whether it is on, open **Windows Security → App & browser control → Smart App Control settings**. Smart App Control has no exception for a single app: AgentEd runs only while it is **Off**. Turning it off removes this protection for the whole computer, and on some computers it cannot be switched back on without resetting Windows. It is your decision; Microsoft explains what the setting does in its [Smart App Control FAQ](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003). Measured on Windows 11 26H2 on 17 December 2026: with it on, the installer and the installed application were both blocked; with it off, both ran; on that computer it could be turned on again.
 
 Managed computers or other Windows security settings may prevent installation. Do not disable antivirus protection or SmartScreen to proceed.
 
