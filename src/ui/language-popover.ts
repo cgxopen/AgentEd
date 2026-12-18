@@ -231,8 +231,7 @@ export function activeLanguagePopover(): LanguagePopover | null {
  * than the room it is given.
  */
 export type LanguagePopoverOffset =
-  | { readonly edge: 'top'; readonly px: number }
-  | { readonly edge: 'bottom'; readonly px: number };
+  { readonly edge: 'top'; readonly px: number } | { readonly edge: 'bottom'; readonly px: number };
 
 export function languagePopoverOffset(
   anchorTop: number,

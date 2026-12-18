@@ -107,8 +107,7 @@ interface TakenNames {
  * old `catch` did.
  */
 type AssetsFolderNames =
-  | { readonly kind: 'names'; readonly taken: TakenNames }
-  | { readonly kind: 'unreadable' };
+  { readonly kind: 'names'; readonly taken: TakenNames } | { readonly kind: 'unreadable' };
 
 /**
  * Read the assets folder, and report either every name already spoken

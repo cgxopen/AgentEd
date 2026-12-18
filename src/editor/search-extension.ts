@@ -15,8 +15,7 @@ export interface SearchOptions {
  * was long enough to squeeze the find field to nothing.
  */
 export type SearchResult =
-  | { ok: true; matches: number; current: number }
-  | { ok: false; error: string; detail: string };
+  { ok: true; matches: number; current: number } | { ok: false; error: string; detail: string };
 
 /** The label for a pattern that does not parse. */
 export const INVALID_REGEX = 'Pattern not valid';
