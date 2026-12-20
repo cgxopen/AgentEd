@@ -16,11 +16,11 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "lint": "biome lint src .github",
-    "format": "biome format --write src .github",
-    "format:check": "biome format src .github",
-    "check": "biome check src .github",
-    "check:fix": "biome check --write src .github"
+    "lint": "biome lint src .github src-tauri vite.config.ts vitest.setup.ts biome.json package.json tsconfig.json",
+    "format": "biome format --write src .github src-tauri vite.config.ts vitest.setup.ts biome.json package.json tsconfig.json",
+    "format:check": "biome format src .github src-tauri vite.config.ts vitest.setup.ts biome.json package.json tsconfig.json",
+    "check": "biome check src .github src-tauri vite.config.ts vitest.setup.ts biome.json package.json tsconfig.json",
+    "check:fix": "biome check --write src .github src-tauri vite.config.ts vitest.setup.ts biome.json package.json tsconfig.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
