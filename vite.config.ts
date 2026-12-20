@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
 
 // https://v2.tauri.app/start/frontend/vite/
 const host = process.env.TAURI_DEV_HOST;
@@ -77,20 +77,39 @@ const buildCommit = (process.env.AGENTED_BUILD_COMMIT ?? '').trim().slice(0, 7) 
 // and for `vite build`, by opening a document in the built page in Chromium;
 // the dev server resolves through this config too and was not measured. tsc
 // reads the types of the package itself, which the module exports unchanged.
-const CODE_SPAN_MASK = fileURLToPath(
-  new URL('./src/editor/markdown/code-span-mask.ts', import.meta.url),
+//
+// The two paths are compared with the ids Vite hands to `resolveId`, which
+// use forward slashes on every system. `fileURLToPath` gives backslashes on
+// Windows, so without `normalizePath` no importer matched there and the
+// Windows installer of the first build of #881 held no repair: its main
+// script had the size of main, 759.55 kB, against 760.25 kB on Linux.
+// `generateBundle` runs in `vite build` only, and fails that build when no
+// import of `marked` was sent to the repair, so a build without it cannot
+// produce an installer.
+const CODE_SPAN_MASK = normalizePath(
+  fileURLToPath(new URL('./src/editor/markdown/code-span-mask.ts', import.meta.url)),
 );
-const SOURCE_ROOT = fileURLToPath(new URL('./src/', import.meta.url));
+const SOURCE_ROOT = normalizePath(fileURLToPath(new URL('./src/', import.meta.url)));
 
 function markedThroughTheRepair(): Plugin {
+  let sent = 0;
   return {
     name: 'marked-through-the-repair',
     enforce: 'pre',
     resolveId(source, importer) {
       if (source !== 'marked' || importer === undefined) return null;
-      const from = importer.split('?')[0];
+      const from = normalizePath(importer.split('?')[0]);
       if (from === CODE_SPAN_MASK || !from.startsWith(SOURCE_ROOT)) return null;
+      sent += 1;
       return CODE_SPAN_MASK;
+    },
+    generateBundle() {
+      if (sent === 0) {
+        this.error(
+          `no import of marked was sent to ${CODE_SPAN_MASK} (#870): ` +
+            `the build would read code spans without the repair. Source root: ${SOURCE_ROOT}`,
+        );
+      }
     },
   };
 }
