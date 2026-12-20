@@ -1,4 +1,5 @@
 import type { Editor, Extension } from '@tiptap/core';
+import { revealMatch } from './reveal-match';
 import { SearchAndReplace } from './vendor/search-and-replace';
 
 export interface SearchOptions {
@@ -218,13 +219,9 @@ export function createSearchEngine(editor: Editor): SearchEngine {
     if (!s || s.results.length === 0) return;
     const r = s.results[s.resultIndex];
     if (!r) return;
-    // Focus + select so the editor scrolls to the current match,
-    // but don't steal focus from the search input — caller restores
-    // the focus contract.
-    const dom = (editor.view.domAtPos(r.from)?.node as HTMLElement | null) ?? null;
-    if (dom && typeof dom.scrollIntoView === 'function') {
-      dom.scrollIntoView({ block: 'center', behavior: 'auto' });
-    }
+    // The match itself, by its coordinates, and not the element around it
+    // (#883); the selection and the focus are left where they are.
+    revealMatch(editor.view, r.from);
   }
 
   return {

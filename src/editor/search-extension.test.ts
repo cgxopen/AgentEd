@@ -19,13 +19,17 @@ interface FakeStorage {
  *   - editor.commands.{setSearchTerm,setReplaceTerm,setCaseSensitive,
  *       resetIndex,nextSearchResult,previousSearchResult,replace,replaceAll}
  *   - editor.storage.searchAndReplace.{results,resultIndex}
- *   - editor.view.domAtPos (for scroll; we ignore here)
+ *   - editor.view.dom and coordsAtPos, for the scroll; a view with no scroll
+ *     container scrolls nothing, and the scroll is pinned in reveal-match.test.ts
  * Anything else throws if accidentally invoked.
  */
 function fakeEditor(storage: FakeStorage, captured: { calls: string[] }): Editor {
   const stub = {
     storage: { searchAndReplace: storage },
-    view: { domAtPos: () => ({ node: null }) },
+    view: {
+      dom: document.createElement('div'),
+      coordsAtPos: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    },
     commands: {
       setSearchTerm: (s: string) => {
         captured.calls.push(`setSearchTerm:${s}`);
