@@ -178,15 +178,27 @@ describe('the count follows the document, by every route that changes it (#844)'
 });
 
 describe('which match is current after a change (#844, owner decision of 2026-12-03)', () => {
-  let scrolls: ReturnType<typeof vi.fn>;
+  // Find scrolls the scroll container of the editor to the coordinates of the
+  // match (#883). The host is made that container, 700 px tall, and every
+  // match is drawn below it, so a scroll asked for moves `scrollTop` from 0.
+  let host: HTMLElement;
   beforeEach(() => {
-    scrolls = vi.fn();
-    Element.prototype.scrollIntoView = scrolls as unknown as Element['scrollIntoView'];
+    host = element('editor-host');
+    host.style.overflowY = 'auto';
+    host.getBoundingClientRect = () => new DOMRect(0, 0, 800, 700) as unknown as DOMRect;
+    Object.defineProperty(host, 'clientHeight', { value: 700, configurable: true });
+    host.scrollTop = 0;
+    vi.spyOn(view(), 'coordsAtPos').mockReturnValue({ top: 5000, bottom: 5020, left: 0, right: 0 });
   });
   afterEach(() => {
-    // jsdom has no scrollIntoView of its own; the engine asks before calling it.
-    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    vi.restoreAllMocks();
+    host.style.overflowY = '';
+    delete (host as Partial<HTMLElement>).getBoundingClientRect;
+    delete (host as { clientHeight?: number }).clientHeight;
   });
+
+  /** Whether a scroll was asked for since `scrollTop` was last set to 0. */
+  const scrolled = (): boolean => host.scrollTop !== 0;
 
   /** The place in document order of the highlight drawn as current, from 1. */
   function currentPlace(): number {
@@ -197,15 +209,15 @@ describe('which match is current after a change (#844, owner decision of 2026-12
 
   it('a document arriving makes its first match current, drawn and counted, without scrolling', () => {
     searchAlpha(3);
-    scrolls.mockClear();
+    host.scrollTop = 0;
     instance.setMarkdown('alpha\n\nalpha\n\nalpha\n\nalpha');
     expect(count()).toBe('1 of 4');
     expect(currentPlace()).toBe(1);
-    expect(scrolls).not.toHaveBeenCalled();
+    expect(scrolled()).toBe(false);
     manager.findNext();
     expect(count()).toBe('2 of 4');
-    // Next does scroll, so the spy above sees a scroll when there is one.
-    expect(scrolls).toHaveBeenCalled();
+    // Next does scroll, so the reading above sees a scroll when there is one.
+    expect(scrolled()).toBe(true);
   });
 
   it('after an empty document, the next document starts from its first match', () => {
@@ -229,7 +241,7 @@ describe('which match is current after a change (#844, owner decision of 2026-12
 
   it('when an edit leaves fewer matches than its place, the last one becomes current, drawn and counted, without scrolling', () => {
     searchAlpha(3);
-    scrolls.mockClear();
+    host.scrollTop = 0;
     // `alpha three` becomes `alpXha three`: the third match is gone.
     const at = instance.editor.state.doc.textContent.lastIndexOf('alpha') + 1 + 3;
     view().dispatch(view().state.tr.insertText('X', at));
@@ -237,7 +249,7 @@ describe('which match is current after a change (#844, owner decision of 2026-12
     expect(count()).toBe('2 of 2');
     expect(currentText()).toBe('alpha');
     expect(currentPlace()).toBe(2);
-    expect(scrolls).not.toHaveBeenCalled();
+    expect(scrolled()).toBe(false);
     // Next wraps to the first, as it does from the last match.
     manager.findNext();
     expect(count()).toBe('1 of 2');
