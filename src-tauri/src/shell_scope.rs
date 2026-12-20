@@ -82,3 +82,14 @@ fn the_scope_admits_the_notices_file_of_every_bundle() {
         .collect();
     assert!(refused.is_empty(), "refused: {refused:#?}");
 }
+
+/// #882: the control Star on GitHub of About hands the page of the repository
+/// to the shell, through this scope, so that address has to be admitted.
+#[test]
+fn the_scope_admits_the_repository_address_about_opens() {
+    let address = cases()["repositoryAddress"]
+        .as_str()
+        .expect("the repository address")
+        .to_string();
+    assert!(scope().is_match(&address), "refused: {address}");
+}
