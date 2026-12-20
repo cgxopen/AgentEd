@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import scopeCases from '../../src-tauri/shell-open-cases.json';
 import { readBuildInfo } from '../app/build-info';
 import {
   NOTICES_FAILED_MESSAGE,
   NOTICES_LABEL,
   NOTICES_MISSING_MESSAGE,
+  REPOSITORY_ADDRESS,
+  STAR_LABEL,
   showAboutDialog,
 } from './about-dialog';
 import { copyText } from './clipboard';
@@ -110,6 +113,8 @@ describe('showAboutDialog', () => {
   const TAGLINE =
     'Visual Markdown editor for the generative AI era.\nPlain files, offline, no account.';
   const NOTICES_LINE = 'AgentEd includes software by others, under their own licences.';
+  // The line of #882, in the words of the owner, written out for the same reason.
+  const STAR = 'If AgentEd is useful to you, a star on GitHub helps other people find it.';
 
   /** The paragraphs of the message, in order, as the dialog draws them (pre-wrap). */
   function paragraphs(): string[] {
@@ -118,31 +123,31 @@ describe('showAboutDialog', () => {
     return (message.textContent ?? '').split('\n\n');
   }
 
-  it('names the licence after the description and before the notices line (#716)', async () => {
+  it('names the licence after the description and before the notices line, the star line last (#716, #882)', async () => {
     const pending = showAboutDialog(CI_BUILD, 'THIRD-PARTY-NOTICES.txt');
     const drawn = paragraphs();
     button('Close').click();
     await pending;
-    expect(drawn).toEqual(['Version 0.2.0\nBuild a1b2c3d', TAGLINE, LICENCE, NOTICES_LINE]);
+    expect(drawn).toEqual(['Version 0.2.0\nBuild a1b2c3d', TAGLINE, LICENCE, NOTICES_LINE, STAR]);
   });
 
-  it('names the licence on a build with no notices, such as the web build (#716)', async () => {
+  it('names the licence and asks for the star on a build with no notices, such as the web build (#716, #882)', async () => {
     const pending = showAboutDialog(CI_BUILD, null);
     const drawn = paragraphs();
     button('Close').click();
     await pending;
-    expect(drawn).toEqual(['Version 0.2.0\nBuild a1b2c3d', TAGLINE, LICENCE]);
+    expect(drawn).toEqual(['Version 0.2.0\nBuild a1b2c3d', TAGLINE, LICENCE, STAR]);
   });
 
-  it('names the licence on a local build too (#716)', async () => {
+  it('names the licence and asks for the star on a local build too (#716, #882)', async () => {
     const pending = showAboutDialog(LOCAL_BUILD, null);
     const drawn = paragraphs();
     button('Close').click();
     await pending;
-    expect(drawn.slice(1)).toEqual([TAGLINE, LICENCE]);
+    expect(drawn.slice(1)).toEqual([TAGLINE, LICENCE, STAR]);
   });
 
-  it('copies the build alone, not the licence line, on a build with notices (#716)', async () => {
+  it('copies the build alone, not the licence line nor the star line, on a build with notices (#716, #882)', async () => {
     const pending = showAboutDialog(CI_BUILD, 'THIRD-PARTY-NOTICES.txt');
     button('Copy').click();
     await pending;
@@ -190,5 +195,61 @@ describe('showAboutDialog', () => {
 
     expect(document.querySelector('.dialog-overlay')).toBeNull();
     expect(copyTextMock).not.toHaveBeenCalled();
+  });
+
+  /** The labels of the controls, in the order the dialog draws them. */
+  function labels(): string[] {
+    return Array.from(dialog().querySelectorAll('button')).map((b) => b.textContent ?? '');
+  }
+
+  it('puts Star on GitHub between the notices and Close, and Close stays the default (#882)', async () => {
+    const withNotices = showAboutDialog(CI_BUILD, 'THIRD-PARTY-NOTICES.txt');
+    const desktop = labels();
+    const focused = document.activeElement?.textContent;
+    button('Close').click();
+    await withNotices;
+    const web = showAboutDialog(CI_BUILD, null);
+    const webLabels = labels();
+    button('Close').click();
+    await web;
+
+    expect(desktop).toEqual(['Copy', 'Third-party notices', 'Star on GitHub', 'Close']);
+    expect(webLabels).toEqual(['Copy', 'Star on GitHub', 'Close']);
+    expect(focused).toBe('Close');
+  });
+
+  it('hands the address to the platform once per press, and not when About opens (#882)', async () => {
+    const open = vi.fn().mockResolvedValue(undefined);
+    const notices = vi.fn().mockResolvedValue('opened');
+    const first = showAboutDialog(CI_BUILD, 'THIRD-PARTY-NOTICES.txt', notices, open);
+    const atOpen = open.mock.calls.length;
+    button(STAR_LABEL).click();
+    await first;
+    const second = showAboutDialog(CI_BUILD, 'THIRD-PARTY-NOTICES.txt', notices, open);
+    button(STAR_LABEL).click();
+    await second;
+
+    expect(atOpen).toBe(0);
+    expect(open.mock.calls).toEqual([[REPOSITORY_ADDRESS], [REPOSITORY_ADDRESS]]);
+    expect(notices).not.toHaveBeenCalled();
+    expect(copyTextMock).not.toHaveBeenCalled();
+    expect(showToastMock).not.toHaveBeenCalled();
+  });
+
+  it('tells the person when the page does not open (#882)', async () => {
+    const open = vi.fn().mockRejectedValue(new Error('shell refused'));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const pending = showAboutDialog(CI_BUILD, null, undefined, open);
+    button(STAR_LABEL).click();
+    await pending;
+
+    expect(showToastMock).toHaveBeenCalledWith(`Could not open ${REPOSITORY_ADDRESS}.`, 'error');
+    quiet.mockRestore();
+  });
+
+  it('opens the address the shell open scope is tested against (#882)', () => {
+    // `shell_scope.rs` matches this case against the scope as the plugin
+    // compiles it; this row joins it to what About hands over.
+    expect(REPOSITORY_ADDRESS).toBe(scopeCases.repositoryAddress);
   });
 });
