@@ -23,7 +23,7 @@ Repairs after 1.1.1, and an AppImage for Linux: bold and italic beside code, Fin
 
 ### Fixed
 
-- Bold and italic beside a code span are shown and kept. Before, a run of three backticks left open, or a code span holding an odd number of backticks or a backslash, hid every bold and italic after it in the paragraph: they showed with their asterisks, and a save wrote the asterisks escaped ([#881](https://github.com/cgxopen/AgentEd/pull/881)).
+- Bold and italic beside a code span are shown and kept. Before, a run of three backticks left open, or a code span holding an odd number of backticks or a backslash, could hide the bold and italic after it, up to the next backtick in the paragraph: they showed with their asterisks, and a save wrote the asterisks escaped ([#881](https://github.com/cgxopen/AgentEd/pull/881)).
 - Find brings the match itself into view when you move to the next or the previous one. Before, in a paragraph or a list taller than the window, the view stayed where it was or moved away from the match ([#887](https://github.com/cgxopen/AgentEd/pull/887)).
 
 ## [1.1.1] - 2026-12-06
