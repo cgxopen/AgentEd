@@ -33,6 +33,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
+use crate::start_folder::before_appimage;
 use tauri::{AppHandle, Emitter, Manager};
 // The command reads the held path through `State` everywhere but macOS,
 // where it asks `macos_windows` (#559).
@@ -46,11 +47,13 @@ pub fn extract_file_arg(args: &[String]) -> Option<String> {
     args.iter()
         .skip(1) // skip executable path
         .find(|arg| !arg.starts_with('-')) // skip flags
-        .map(|arg| absolute_or_given(arg))
+        .map(|arg| absolute_or_given(arg, before_appimage().as_deref()))
 }
 
 /// A relative path completed against the current folder, which is the folder
-/// the process started in, since nothing in this crate changes it (#856).
+/// the process started in, since nothing in this crate changes it (#856). An
+/// AppImage changes it before the process starts, so there the path is
+/// completed against the folder the person was in (#886, `start_folder.rs`).
 ///
 /// A name typed in a terminal, `agented notes.md`, is relative. Handed over as
 /// it was, the page held a document with no folder: the recent list entered
@@ -71,11 +74,14 @@ pub fn extract_file_arg(args: &[String]) -> Option<String> {
 /// of its own (#731) reaches the page as it did before #856. A path that
 /// cannot be completed, the empty one or one under a current folder that is
 /// gone or not UTF-8, is handed over as given too, and the page answers it.
-fn absolute_or_given(arg: &str) -> String {
+fn absolute_or_given(arg: &str, started_in: Option<&Path>) -> String {
     let path = Path::new(arg);
     if path.is_absolute() {
         return arg.to_string();
     }
+    // Joining an absolute folder gives an absolute path, which `absolute`
+    // then only tidies.
+    let path = started_in.map_or_else(|| path.to_path_buf(), |folder| folder.join(path));
     match std::path::absolute(path) {
         Ok(full) => full
             .to_str()
@@ -261,6 +267,22 @@ mod tests {
                 Some(here(name)),
                 "{name}"
             );
+        }
+    }
+
+    // In an AppImage the current folder is inside the mounted image (#886).
+    #[cfg(unix)]
+    #[test]
+    fn a_relative_path_is_completed_against_the_folder_an_appimage_left() {
+        let docs = Some(Path::new("/home/a/docs"));
+        for (given, full) in [
+            ("notes.md", "/home/a/docs/notes.md"),
+            ("./notes.md", "/home/a/docs/notes.md"),
+            ("sub/notes.md", "/home/a/docs/sub/notes.md"),
+            ("../notes.md", "/home/a/docs/../notes.md"),
+            ("/d//a.md", "/d//a.md"),
+        ] {
+            assert_eq!(absolute_or_given(given, docs), full);
         }
     }
 

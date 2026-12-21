@@ -223,7 +223,7 @@ chmod +x AgentEd_*_amd64.AppImage
 ./AgentEd_*_amd64.AppImage
 ```
 
-To open a file from the terminal, give its full path, such as `"$PWD/notes.md"`. The AppImage does not add AgentEd to your applications menu and does not open Markdown files from Files; the `.deb` package does both. To remove it, delete the file.
+To open a file from the terminal, add its name to the command: `./AgentEd_*_amd64.AppImage notes.md`. The AppImage does not add AgentEd to your applications menu and does not open Markdown files from Files; the `.deb` package does both. To remove it, delete the file.
 
 </details>
 
