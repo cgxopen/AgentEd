@@ -78,7 +78,7 @@ Full steps: [Installation](#installation), or the illustrated [installation guid
 
 Windows is the primary development and testing platform. The macOS build is for Apple Silicon Macs; Intel-based Macs are not supported. The Linux package has been tested on Ubuntu 24.04 with GNOME and Wayland.
 
-**Each installer is under 5 MB**. This refers to the installer download, not the total installed footprint or any required runtime.
+**Each installer is under 5 MB**. The Linux AppImage, from version 1.1.2, is not an installer and is about 82 MB, since it carries its own libraries. These figures refer to the download, not the total installed footprint or any required runtime.
 
 1. Download the installer for your platform.
 2. Install AgentEd using the instructions below.
