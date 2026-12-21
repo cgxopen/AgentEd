@@ -216,6 +216,15 @@ Your documents are not touched. AgentEd’s settings remain in:
 
 You can remove those folders separately if you also want to delete the application’s saved settings.
 
+**AppImage, from version 1.1.2.** The `.AppImage` file runs without being installed. It is for x86-64 systems with **glibc 2.35 or later**, carries its own WebKitGTK, and is about 82 MB. Download it, check its SHA-256 checksum, make it executable, and start it; on Ubuntu 24.04 nothing else has to be installed:
+
+```sh
+chmod +x AgentEd_*_amd64.AppImage
+./AgentEd_*_amd64.AppImage
+```
+
+To open a file from the terminal, give its full path, such as `"$PWD/notes.md"`. The AppImage does not add AgentEd to your applications menu and does not open Markdown files from Files; the `.deb` package does both. To remove it, delete the file.
+
 </details>
 
 ## Keyboard shortcuts

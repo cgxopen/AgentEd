@@ -347,7 +347,7 @@ describe('the build matrix says which targets exist at all (#8)', () => {
    * the linker alone. So the line is pinned as decided.
    *
    * Linux is in the release since #550, labelled experimental, as the deb
-   * alone, and fails the same quiet way. An rpm added to the line would
+   * and, since #886, an AppImage, and fails the same quiet way. An rpm added to the line would
    * attach a package nobody has installed on an rpm distribution to a public
    * release (owner decision 4 on #550), and a line moved off ubuntu-22.04
    * would build against a newer glibc than the floor the deb declares. The
@@ -394,17 +394,17 @@ describe('the build matrix says which targets exist at all (#8)', () => {
     expect(script).toMatch(/pgrep -f "\$app\/Contents\/MacOS\/"/);
   });
 
-  it('builds Linux in the release as the deb alone, on ubuntu-22.04 (#550)', () => {
+  it('builds Linux in the release as the deb and the AppImage, on ubuntu-22.04 (#550, #886)', () => {
     const matrixBlock = RELEASE.slice(RELEASE.indexOf('matrix:'), RELEASE.indexOf('runs-on:'));
     expect(matrixBlock.match(/^ +- platform: ubuntu/gm)).toHaveLength(1);
     const linux = matrixBlock.match(/^ {10}- platform: ubuntu-22\.04\n(?: {12}.*\n)*/m)?.[0];
     expect(linux, 'no ubuntu-22.04 line in the release matrix').toBeDefined();
-    expect(linux).toContain("            args: '--bundles deb'\n");
+    expect(linux).toContain("            args: '--bundles deb,appimage'\n");
     expect(linux).toContain("            target: ''\n");
   });
 
   it('asks the scheduled Linux build for the deb and the rpm', () => {
-    // The release asks the deb alone (the row above); the scheduled build keeps the rpm,
+    // The release asks the deb and the AppImage (the row above); the scheduled build keeps the rpm,
     // with the same desktop entry and floor, so a later Fedora test needs
     // no code (#550, owner decision 4).
     //
@@ -465,6 +465,24 @@ describe('every Linux bundle is checked against the glibc floor it declares (#55
 
   it('is the same step, byte for byte, in both files', () => {
     expect(check(RELEASE)).toBe(check(SCHEDULED));
+  });
+
+  it('reads the AppImage of the release too, every ELF file in it (#886)', () => {
+    // The AppImage carries the libraries of the runner, and three of them
+    // need 2.35 where the binary needs 2.34, so it has a floor of its own.
+    const all = steps(RELEASE);
+    const name = "name: 'Linux: the AppImage needs no glibc above its floor'\n";
+    const at = all.findIndex((s) => s.startsWith(name));
+    expect(at, 'no AppImage glibc step').toBeGreaterThan(
+      all.findIndex((s) => s.includes('tauri-apps/tauri-action@')),
+    );
+    const step = all[at].split('\n\n')[0];
+    expect(step).toMatch(/^ {8}if: matrix\.platform == 'ubuntu-22\.04'$/m);
+    expect(step).toMatch(/^ {8}timeout-minutes: \d+$/m);
+    const deb = check(RELEASE)?.match(/^ {10}GLIBC_FLOOR: ('[0-9.]+')$/m)?.[1];
+    expect(step).toContain(`          BINARY_FLOOR: ${deb}\n`);
+    expect(step).toContain("          APPIMAGE_FLOOR: '2.35'\n");
+    expect(step).toContain('find squashfs-root -type f');
   });
 
   it('holds the floor the deb and the rpm declare', () => {

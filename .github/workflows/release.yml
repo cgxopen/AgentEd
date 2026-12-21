@@ -41,9 +41,11 @@ jobs:
     strategy:
       fail-fast: false
       # A release builds Windows, macOS and, since #550, Linux, labelled
-      # experimental: the deb alone, on ubuntu-22.04 as the scheduled build builds it, so
-      # the glibc the binary needs is that of 22.04 and the floor the deb
-      # declares holds (checked below). No rpm by owner decision 4 on #550:
+      # experimental: the deb and, since #886, an AppImage, on ubuntu-22.04 as
+      # the scheduled build builds the deb, so the glibc the binary needs is
+      # that of 22.04 and the floor the deb declares holds (checked below).
+      # The scheduled build leaves the AppImage out for its size and says so.
+      # No rpm by owner decision 4 on #550:
       # nobody has installed one on an rpm distribution. The scheduled build keeps
       # building it, with the same desktop entry and floor.
       #
@@ -70,7 +72,7 @@ jobs:
             target: ''
             signing: '-'
           - platform: ubuntu-22.04
-            args: '--bundles deb'
+            args: '--bundles deb,appimage'
             target: ''
 
     runs-on: ${{ matrix.platform }}
@@ -130,7 +132,8 @@ jobs:
         # The action runs the frontend build and the Rust build and then
         # uploads the assets, so this is the compile step and the widest
         # ceiling in the file. 45, as the same build carries in
-        # `scheduled.yml`; the upload it adds is a few megabytes.
+        # `scheduled.yml`; the upload it adds is a few megabytes, and about 80
+        # on the Linux line, for the AppImage (#886).
         timeout-minutes: 45
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -173,6 +176,7 @@ jobs:
             | Windows | the `_x64-setup.exe` file in the assets below |
             | macOS (Apple Silicon) | the `_aarch64.dmg` file in the assets below; see First launch on macOS |
             | Linux (experimental) | the `_amd64.deb` file in the assets below; Ubuntu 24.04 tested, needs glibc 2.34 and WebKitGTK 4.1 |
+            | Linux (experimental), without installing | the `_amd64.AppImage` file in the assets below, about 82 MB; Ubuntu 24.04 tested, needs glibc 2.35 |
 
             First time? Most users want the installer for their OS above.
 
@@ -192,6 +196,7 @@ jobs:
             - PowerShell: `Get-FileHash AgentEd_*.exe -Algorithm SHA256`
             - macOS Terminal: `shasum -a 256 AgentEd_*.dmg`
             - Linux terminal: `sha256sum AgentEd_*.deb`
+            - Linux terminal, for the AppImage: `sha256sum AgentEd_*.AppImage`
 
             ### Build from source
             See `README.md` for build instructions.
@@ -248,6 +253,56 @@ jobs:
           fi
           if [ "$(printf '%s\n%s\n' "$highest" "$GLIBC_FLOOR" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]; then
             echo "::error::The binary needs GLIBC_$highest, above the declared floor $GLIBC_FLOOR."
+            exit 1
+          fi
+
+      # ── The glibc the AppImage needs (#886) ──
+      #
+      # The AppImage carries WebKitGTK and the other libraries of the runner,
+      # but not libc, and declares nothing a package manager would check. So
+      # its AgentEd binary is held to the floor of the deb, and every ELF file
+      # in it to 2.35, the glibc of ubuntu-22.04: measured on #886, WebKitGTK,
+      # JavaScriptCore and cairo need 2.35 where the binary needs 2.34. 2.35
+      # is the floor the words on the AppImage state. The file is unpacked by
+      # its own --appimage-extract, which needs no FUSE.
+      - name: 'Linux: the AppImage needs no glibc above its floor'
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 5
+        env:
+          BINARY_FLOOR: '2.34'
+          APPIMAGE_FLOOR: '2.35'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          images=("$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage)
+          if [ "${#images[@]}" -ne 1 ]; then
+            echo "::error::Expected one .AppImage, found ${#images[@]}."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/appimage"
+          cd "$RUNNER_TEMP/appimage"
+          chmod +x "${images[0]}"
+          "${images[0]}" --appimage-extract > /dev/null
+          # The highest GLIBC_ version each ELF file needs, one line a file.
+          find squashfs-root -type f -print0 | while IFS= read -r -d '' file; do
+            [ "$(head -c 4 "$file" | tr -d '\0')" = $'\x7fELF' ] || continue
+            version=$(objdump -T "$file" | { grep -o 'GLIBC_[0-9][0-9.]*' || true; } | sed 's/^GLIBC_//' | sort -V | tail -n 1)
+            [ -z "$version" ] || echo "$version $file"
+          done | sort -V > needed.txt
+          binary=$(awk '$2 == "squashfs-root/usr/bin/agented" { print $1 }' needed.txt)
+          highest=$(tail -n 1 needed.txt | cut -d ' ' -f 1)
+          echo "The binary needs $binary, floor $BINARY_FLOOR; the AppImage needs $highest, floor $APPIMAGE_FLOOR. The highest:"
+          tail -n 5 needed.txt
+          if [ -z "$binary" ]; then
+            echo "::error::No GLIBC_ symbol was read from the binary."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$binary" "$BINARY_FLOOR" | sort -V | tail -n 1)" != "$BINARY_FLOOR" ]; then
+            echo "::error::The binary needs GLIBC_$binary, above the floor $BINARY_FLOOR."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$highest" "$APPIMAGE_FLOOR" | sort -V | tail -n 1)" != "$APPIMAGE_FLOOR" ]; then
+            echo "::error::The AppImage needs GLIBC_$highest, above the floor $APPIMAGE_FLOOR."
             exit 1
           fi
 
