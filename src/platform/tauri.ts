@@ -28,6 +28,25 @@ import type {
 } from './types';
 import { reportCloseCancelled } from './window-coordination';
 
+/**
+ * What a Save dialog opens on, for a proposal that names no folder: the
+ * folder an AppImage was started in, since its own current folder is inside
+ * the mounted image, where nothing can be written (#886). Every other build
+ * answers none, and the proposal goes on as it was. A question that fails
+ * costs the folder, never the dialog.
+ */
+async function withStartFolder(proposed?: string): Promise<string | undefined> {
+  if (proposed && dirname(proposed)) return proposed;
+  try {
+    const folder = await invoke<string | null>('save_start_folder');
+    if (!folder) return proposed;
+    return proposed ? joinPath(folder, proposed) : folder;
+  } catch (e) {
+    console.error('save_start_folder failed:', e);
+    return proposed;
+  }
+}
+
 export class TauriIO implements PlatformIO {
   readonly pathsOutliveSession = true;
   readonly opensFilesWithSystem = true;
@@ -119,7 +138,10 @@ export class TauriIO implements PlatformIO {
   ): Promise<string | null> {
     // Destination only — nothing is written here. The document reaches disk
     // through saveFile(), once the user has actually decided to save.
-    return await save({ filters: [{ name: filterName, extensions }], defaultPath });
+    return await save({
+      filters: [{ name: filterName, extensions }],
+      defaultPath: await withStartFolder(defaultPath),
+    });
   }
 
   /**

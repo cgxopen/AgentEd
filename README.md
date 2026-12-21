@@ -78,7 +78,7 @@ Full steps: [Installation](#installation), or the illustrated [installation guid
 
 Windows is the primary development and testing platform. The macOS build is for Apple Silicon Macs; Intel-based Macs are not supported. The Linux package has been tested on Ubuntu 24.04 with GNOME and Wayland.
 
-**Each installer is under 5 MB**. This refers to the installer download, not the total installed footprint or any required runtime.
+**Each installer is under 5 MB**. The Linux AppImage, from version 1.1.2, is not an installer and is about 82 MB, since it carries its own libraries. These figures refer to the download, not the total installed footprint or any required runtime.
 
 1. Download the installer for your platform.
 2. Install AgentEd using the instructions below.
@@ -215,6 +215,15 @@ Your documents are not touched. AgentEd’s settings remain in:
 - `~/.config/com.agentedapp.editor`
 
 You can remove those folders separately if you also want to delete the application’s saved settings.
+
+**AppImage, from version 1.1.2.** The `.AppImage` file runs without being installed. It is for x86-64 systems with **glibc 2.35 or later**, carries its own WebKitGTK, and is about 82 MB. Download it, check its SHA-256 checksum, make it executable, and start it; on Ubuntu 24.04 nothing else has to be installed:
+
+```sh
+chmod +x AgentEd_*_amd64.AppImage
+./AgentEd_*_amd64.AppImage
+```
+
+To open a file from the terminal, add its name to the command: `./AgentEd_*_amd64.AppImage notes.md`. The AppImage does not add AgentEd to your applications menu and does not open Markdown files from Files; the `.deb` package does both. To remove it, delete the file.
 
 </details>
 

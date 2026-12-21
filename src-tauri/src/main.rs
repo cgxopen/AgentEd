@@ -21,6 +21,7 @@ mod print_export;
 mod rename_document;
 #[cfg(test)]
 mod shell_scope;
+mod start_folder;
 mod title_bar;
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 mod window_background;
@@ -50,6 +51,7 @@ fn main() {
         markdown_tree::markdown_tree,
         print_export::export_pdf,
         rename_document::rename_document,
+        start_folder::save_start_folder,
         title_bar::title_bar_overlay,
         window_shown::show_window_themed,
         window_shown::keep_page_colour
@@ -66,6 +68,7 @@ fn main() {
         macos_windows::window_close_cancelled,
         print_export::export_pdf,
         rename_document::rename_document,
+        start_folder::save_start_folder,
         title_bar::title_bar_overlay,
         window_shown::show_window_themed,
         window_shown::keep_page_colour
