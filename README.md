@@ -60,7 +60,7 @@ AgentEd helps you prepare documents for use with AI tools. **It does not include
 
 [**Download the latest release**](https://github.com/cgxopen/AgentEd/releases/latest) for installers, release notes, and SHA-256 checksums. Earlier versions are on the [releases page](https://github.com/cgxopen/AgentEd/releases).
 
-| Platform | Installer for 1.1.2 | Status |
+| Platform | Download for 1.1.2 | Status |
 |---|---|---|
 | Windows x64 | `AgentEd_1.1.2_x64-setup.exe` | Release |
 | macOS, Apple Silicon | `AgentEd_1.1.2_aarch64.dmg` | Release |
@@ -81,8 +81,8 @@ Windows is the primary development and testing platform. The macOS build is for 
 
 **Each installer is under 5 MB**. The Linux AppImage is not an installer and is about 82 MB, since it carries its own libraries. These figures refer to the download, not the total installed footprint or any required runtime.
 
-1. Download the installer for your platform.
-2. Install AgentEd using the instructions below.
+1. Download the file for your platform.
+2. Install AgentEd, or on Linux start the AppImage, using the instructions below.
 3. Open an existing Markdown file or create a new document.
 4. Save it to a folder on your computer.
 
