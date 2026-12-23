@@ -8,6 +8,24 @@ Changes that have landed but are not yet in a release wait under **Unreleased**.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-23
+
+Repairs after 1.1.1, and an AppImage for Linux: bold and italic beside code, Find in long documents, and a token count of the file as it would be saved.
+
+### Added
+
+- An AppImage for Linux x86-64, beside the deb and experimental like it: it runs without being installed, needs glibc 2.35 or later, and does not add AgentEd to the applications menu. Started from a terminal, it opens a file named by a relative path, and the Save dialog of a new document opens in the folder it was started from ([#892](https://github.com/cgxopen/AgentEd/pull/892)).
+- About AgentEd ends with a line asking for a star on GitHub, and Star on GitHub opens the page of the project in your browser. Nothing is counted, and nothing appears on its own ([#888](https://github.com/cgxopen/AgentEd/pull/888)).
+
+### Changed
+
+- The token count is of the file as it would be saved, metadata and Markdown marks included. It is counted again when you pause typing, and on a large file when you save; an empty document counts 0 ([#869](https://github.com/cgxopen/AgentEd/pull/869)).
+
+### Fixed
+
+- Bold and italic beside a code span are shown and kept. Before, a run of three backticks left open, or a code span holding an odd number of backticks or a backslash, could hide the bold and italic after it, up to the next backtick in the paragraph: they showed with their asterisks, and a save wrote the asterisks escaped ([#881](https://github.com/cgxopen/AgentEd/pull/881)).
+- Find brings the match itself into view when you move to the next or the previous one. Before, in a paragraph or a list taller than the window, the view stayed where it was or moved away from the match ([#887](https://github.com/cgxopen/AgentEd/pull/887)).
+
 ## [1.1.1] - 2026-12-06
 
 Repairs after 1.1.0: one document at a time, a pasted image only where it was pasted, lists and checklists as you type them, the counts, the files panel, and the formatting toolbar at the caret.
