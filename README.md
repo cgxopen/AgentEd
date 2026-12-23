@@ -56,15 +56,16 @@ AgentEd helps you prepare documents for use with AI tools. **It does not include
 
 ## Download and get started
 
-**AgentEd 1.1.1** is available for Windows x64 and macOS on Apple Silicon, with an experimental package for Linux x86-64.
+**AgentEd 1.1.2** is available for Windows x64 and macOS on Apple Silicon, with an experimental package and an experimental AppImage for Linux x86-64.
 
 [**Download the latest release**](https://github.com/cgxopen/AgentEd/releases/latest) for installers, release notes, and SHA-256 checksums. Earlier versions are on the [releases page](https://github.com/cgxopen/AgentEd/releases).
 
-| Platform | Installer for 1.1.1 | Status |
+| Platform | Installer for 1.1.2 | Status |
 |---|---|---|
-| Windows x64 | `AgentEd_1.1.1_x64-setup.exe` | Release |
-| macOS, Apple Silicon | `AgentEd_1.1.1_aarch64.dmg` | Release |
-| Linux x86-64 | `AgentEd_1.1.1_amd64.deb` | Experimental |
+| Windows x64 | `AgentEd_1.1.2_x64-setup.exe` | Release |
+| macOS, Apple Silicon | `AgentEd_1.1.2_aarch64.dmg` | Release |
+| Linux x86-64 | `AgentEd_1.1.2_amd64.deb` | Experimental |
+| Linux x86-64, without installing | `AgentEd_1.1.2_amd64.AppImage` | Experimental |
 
 **The Windows installer is not digitally signed, and the macOS app is not notarized by Apple. Security warnings may appear during installation or first launch.**
 
@@ -78,7 +79,7 @@ Full steps: [Installation](#installation), or the illustrated [installation guid
 
 Windows is the primary development and testing platform. The macOS build is for Apple Silicon Macs; Intel-based Macs are not supported. The Linux package has been tested on Ubuntu 24.04 with GNOME and Wayland.
 
-**Each installer is under 5 MB**. The Linux AppImage, from version 1.1.2, is not an installer and is about 82 MB, since it carries its own libraries. These figures refer to the download, not the total installed footprint or any required runtime.
+**Each installer is under 5 MB**. The Linux AppImage is not an installer and is about 82 MB, since it carries its own libraries. These figures refer to the download, not the total installed footprint or any required runtime.
 
 1. Download the installer for your platform.
 2. Install AgentEd using the instructions below.
@@ -145,7 +146,7 @@ The steps below apply to warnings about an unrecognised or unverified applicatio
 <details>
 <summary><strong>Show Windows installation steps</strong></summary>
 
-Run `AgentEd_1.1.1_x64-setup.exe`.
+Run `AgentEd_1.1.2_x64-setup.exe`.
 
 The installer is not digitally signed. If Microsoft Defender SmartScreen displays **Windows protected your PC**, and you have verified the source and choose to continue, select **More info → Run anyway**, if that option is available.
 
@@ -164,9 +165,9 @@ See the illustrated [installation guide](https://agentedapp.com/installation-hel
 <details>
 <summary><strong>Show macOS installation steps</strong></summary>
 
-The macOS build is for Apple Silicon Macs (M1 and later). It is not notarized by Apple, so macOS blocks it the first time it opens. These steps were checked with AgentEd 1.0.0 on macOS 26.6 and 27, and with AgentEd 1.0.1 on 2026-11-06, AgentEd 1.0.2 on 2026-11-14 and AgentEd 1.1.0 on 2026-11-29, each on macOS 27 on an Apple M2, and with AgentEd 1.1.1 on 2026-12-06 on macOS 27.2.1 on an Apple M2 Pro.
+The macOS build is for Apple Silicon Macs (M1 and later). It is not notarized by Apple, so macOS blocks it the first time it opens. These steps were checked with AgentEd 1.0.0 on macOS 26.6 and 27, and with AgentEd 1.0.1 on 2026-11-06, AgentEd 1.0.2 on 2026-11-14 and AgentEd 1.1.0 on 2026-11-29, each on macOS 27 on an Apple M2, and with AgentEd 1.1.1 on 2026-12-06 on macOS 27.2.1 on an Apple M2 Pro, and with AgentEd 1.1.2 on 2026-12-23 on macOS 27.2.1 on an Apple M2 Pro.
 
-1. Open `AgentEd_1.1.1_aarch64.dmg` and drag **AgentEd** into **Applications**. Launch it from Applications, not from the disk image.
+1. Open `AgentEd_1.1.2_aarch64.dmg` and drag **AgentEd** into **Applications**. Launch it from Applications, not from the disk image.
 2. macOS displays **“AgentEd” Not Opened** because it cannot verify the app. Click **Done**.
 3. Open **System Settings → Privacy & Security**, then scroll to **Security**. Find the message saying AgentEd was blocked and click **Open Anyway**.
 4. In the dialog that follows, click **Open Anyway**. Do not choose **Move to Trash** (**Move to Bin** in British English), the highlighted button, which removes the application.
@@ -196,7 +197,7 @@ The `.deb` package is for x86-64 systems. It requires **glibc 2.34 or later** an
 Download the package, check its SHA-256 checksum, then run this command from the folder containing it:
 
 ```sh
-sudo apt install ./AgentEd_1.1.1_amd64.deb
+sudo apt install ./AgentEd_1.1.2_amd64.deb
 ```
 
 AgentEd then appears among your applications. On the tested stock Ubuntu setup, it also becomes the application used to open Markdown files. You can choose another application using **Open With** in Files.
@@ -216,7 +217,7 @@ Your documents are not touched. AgentEd’s settings remain in:
 
 You can remove those folders separately if you also want to delete the application’s saved settings.
 
-**AppImage, from version 1.1.2.** The `.AppImage` file runs without being installed. It is for x86-64 systems with **glibc 2.35 or later**, carries its own WebKitGTK, and is about 82 MB. Download it, check its SHA-256 checksum, make it executable, and start it; on Ubuntu 24.04 nothing else has to be installed:
+**AppImage.** The `.AppImage` file runs without being installed. It is for x86-64 systems with **glibc 2.35 or later**, carries its own WebKitGTK, and is about 82 MB. Download it, check its SHA-256 checksum, make it executable, and start it; on Ubuntu 24.04 nothing else has to be installed:
 
 ```sh
 chmod +x AgentEd_*_amd64.AppImage
