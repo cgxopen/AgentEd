@@ -1070,7 +1070,7 @@ synstructure 0.13.2
   Copyright 2016 Nika Layzell
   Licence text: 20
 
-tao 0.37.1
+tao 0.37.3
   Licence: Apache-2.0
   PackageCopyrightText: 2021-2023, The Tauri Programme in the Commons Conservancy
   Licence texts: 16, 50
