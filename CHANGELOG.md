@@ -8,7 +8,7 @@ Changes that have landed but are not yet in a release wait under **Unreleased**.
 
 ## [Unreleased]
 
-## [1.1.2] - 2026-12-21
+## [1.1.2] - 2026-12-23
 
 Repairs after 1.1.1, and an AppImage for Linux: bold and italic beside code, Find in long documents, and a token count of the file as it would be saved.
 
