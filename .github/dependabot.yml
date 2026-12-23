@@ -7,8 +7,10 @@
 # checks of CI: the licence check (#476) and the check that the notices files
 # of src-tauri, one per shipped target, are current (#475, #540). The second
 # turns red whenever a version a file lists moves. The pull request is made green by
-# one commit on its own branch with `npm run notices`, nothing else, as on
-# #490. After such a commit Dependabot no longer rebases that pull request by
+# one commit on its own branch with `npm run notices`, as on #490; a package
+# with a version in `npmCopyright` of `src-tauri/notices/overrides.json`,
+# today dompurify alone, also needs that entry moved by hand, as on #866.
+# After such a commit Dependabot no longer rebases that pull request by
 # itself; a rebase is then asked for by hand, or the commit is made again.
 version: 2
 updates:
