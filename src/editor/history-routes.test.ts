@@ -45,6 +45,8 @@ function spies(): MenuCallbacks {
     onUndo: vi.fn(),
     onRedo: vi.fn(),
     onSelectAll: vi.fn(),
+    onCopy: vi.fn(),
+    onCopyAsMarkdown: vi.fn(),
     onFormattingToolbar: vi.fn(),
     onInsertTable: vi.fn(),
     onInsertMedia: vi.fn(),

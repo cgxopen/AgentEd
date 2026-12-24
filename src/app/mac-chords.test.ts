@@ -82,6 +82,7 @@ const handlers: KeyboardHandlers = {
   onCodeBlock: vi.fn(),
   onToggleSidebar: vi.fn(),
   onPrint: vi.fn(),
+  onCopyAsMarkdown: vi.fn(),
 };
 const replaceAll = vi.fn();
 const openExternal = vi.fn<(url: string) => Promise<void>>();

@@ -26,6 +26,10 @@ export interface MenuCallbacks {
   onUndo: () => void;
   onRedo: () => void;
   onSelectAll: () => void;
+  /** Edit, Copy: the copy of Ctrl+C, greyed with nothing selected (#910). */
+  onCopy: () => void;
+  /** Edit, Copy as Markdown: Markdown alone on the clipboard, also Ctrl+Shift+C (#910). */
+  onCopyAsMarkdown: () => void;
   /** Edit, Formatting toolbar: the bar at the caret, as Ctrl+Shift+F (#809). */
   onFormattingToolbar: () => void;
   onInsertTable: () => void;
@@ -75,8 +79,9 @@ export interface HistoryAvailability {
  * entries, `imageDescriptionAvailability` in `editor/image-description.ts`
  * for the eighth entry of Edit, and `footnoteAvailability` in
  * `editor/insert-footnote.ts` for the Footnote entry of Insert, and
- * `linkAvailability` in `app/link-dialog.ts` for the Link entry (#450). Each
- * records what its rules refuse and why.
+ * `linkAvailability` in `app/link-dialog.ts` for the Link entry (#450), and
+ * `copyAvailability` in `app/copy-markdown.ts` for Copy (#910). Each records what
+ * its rules refuse and why.
  */
 export type EntryAvailability = Readonly<Record<string, boolean>>;
 
@@ -90,6 +95,7 @@ export type EntryAvailability = Readonly<Record<string, boolean>>;
  */
 const GREYABLE_ENTRIES: ReadonlyArray<readonly [id: string, key: string]> = [
   ['menu-rename', 'rename'],
+  ['menu-copy', 'copy'],
   ['menu-image-description', 'imageDescription'],
   ['menu-insert-footnote', 'insertFootnote'],
   ['menu-insert-link', 'insertLink'],
@@ -343,6 +349,8 @@ export function setupMenu(
   bind('menu-undo', callbacks.onUndo);
   bind('menu-redo', callbacks.onRedo);
   bind('menu-select-all', callbacks.onSelectAll);
+  bind('menu-copy', callbacks.onCopy);
+  bind('menu-copy-markdown', callbacks.onCopyAsMarkdown);
   bind('menu-format-toolbar', callbacks.onFormattingToolbar);
   bind('menu-image-description', callbacks.onImageDescription);
   bind('menu-insert-table', callbacks.onInsertTable);

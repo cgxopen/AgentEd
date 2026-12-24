@@ -2,6 +2,7 @@ import { confirmAssetsDir } from './app/assets-dir';
 import { summariseAssets, unusedAssetFiles } from './app/assets-summary';
 import { installCloseGuard } from './app/close-guard';
 import { createContext } from './app/context';
+import { copyAsMarkdown, copyAvailability, copyMenuCallbacks } from './app/copy-markdown';
 import { createDocumentActions, type DocumentActions } from './app/document-actions';
 import { installDropGuard } from './app/drop-guard';
 import { buildDocument } from './app/editor-document';
@@ -450,6 +451,10 @@ const printDeps = {
   filePath: () => ctx.state.filePath,
 };
 
+// Edit, Copy and Edit, Copy as Markdown, and Ctrl+Shift+C (#910). The document
+// is read as a save builds it, the way the token count reads it.
+const copyDeps = { editor, document: () => buildDocument(state, getMarkdown) };
+
 setupMenu(
   {
     onNew: () => {
@@ -491,6 +496,7 @@ setupMenu(
     onFindPrevious: () => ctx.searchManager.findPrevious(),
     ...historyMenuCallbacks(editor),
     ...selectAllMenuCallbacks(editor),
+    ...copyMenuCallbacks(copyDeps),
     ...formattingToolbarMenuCallbacks(editor),
     ...tableMenuCallbacks(editor),
     ...tableShapeMenuCallbacks(editor),
@@ -528,6 +534,7 @@ setupMenu(
     ...footnoteAvailability(editor),
     ...codeBlockAvailability(editor),
     ...linkAvailability(editor),
+    ...copyAvailability(editor),
   }),
   // No list until the platform has said its paths outlive the session (#381),
   // which it answers once it has loaded; the web build never does.
@@ -583,6 +590,7 @@ setupKeyboard({
   onToggleSidebar: () => {
     ctx.sidebar.toggle();
   },
+  onCopyAsMarkdown: () => void copyAsMarkdown(copyDeps),
   ...codeBlock,
 });
 

@@ -57,6 +57,8 @@ To break a line without starting a new paragraph, press **Shift+Enter**.
 
 When you copy text from AgentEd, it reaches other programs as markdown too: pasted where only plain text is accepted, a heading, a list or a bold word keeps its marks.
 
+Some programs take the formatted text instead and show it wrong, or show its HTML tags. For those, press **Ctrl+Shift+C** or choose **Edit → Copy as Markdown**: it copies the markdown alone. With text selected it copies the selection; with nothing selected it copies the whole document, its metadata included. **Edit → Copy** does what **Ctrl+C** does.
+
 ## The Insert menu
 
 The menu at the top left has an **Insert** section for things that are not plain text:

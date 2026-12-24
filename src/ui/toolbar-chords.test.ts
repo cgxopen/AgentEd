@@ -227,6 +227,7 @@ function answeredByListener(chord: string): boolean {
     onCodeBlock: count,
     onToggleSidebar: count,
     onPrint: count,
+    onCopyAsMarkdown: count,
   });
   vi.mocked(document.addEventListener).mockRestore();
   document.dispatchEvent(keydown(chord));

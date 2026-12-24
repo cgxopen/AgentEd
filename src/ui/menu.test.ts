@@ -45,6 +45,9 @@ const everyEntryOffered = () => ({
   // The twelfth (#752), greyed for a document never saved and where the
   // platform cannot rename; asserted in `app/rename-flow.test.ts`.
   rename: true,
+  // The thirteenth (#910), greyed with nothing selected; asserted in
+  // `main-copy.test.ts`.
+  copy: true,
   addRowAbove: true,
   addRowBelow: true,
   deleteRow: true,
@@ -74,6 +77,8 @@ function callbacks(): MenuCallbacks {
     onUndo: vi.fn(),
     onRedo: vi.fn(),
     onSelectAll: vi.fn(),
+    onCopy: vi.fn(),
+    onCopyAsMarkdown: vi.fn(),
     onFormattingToolbar: vi.fn(),
     onInsertTable: vi.fn(),
     onInsertMedia: vi.fn(),
@@ -204,6 +209,8 @@ const ENTRIES: ReadonlyArray<
   ['menu-panel-edit', 'Undo', 'menu-undo', 'onUndo'],
   ['menu-panel-edit', 'Redo', 'menu-redo', 'onRedo'],
   ['menu-panel-edit', 'Select All', 'menu-select-all', 'onSelectAll'],
+  ['menu-panel-edit', 'Copy', 'menu-copy', 'onCopy'],
+  ['menu-panel-edit', 'Copy as Markdown', 'menu-copy-markdown', 'onCopyAsMarkdown'],
   ['menu-panel-edit', 'Formatting toolbar', 'menu-format-toolbar', 'onFormattingToolbar'],
   ['menu-panel-edit', 'Image description', 'menu-image-description', 'onImageDescription'],
   ['menu-panel-edit', 'Spell check', 'menu-spellcheck', 'onToggleSpellcheck'],

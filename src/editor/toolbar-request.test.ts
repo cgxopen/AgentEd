@@ -325,6 +325,7 @@ describe('the chord answers in the document alone (decision 2)', () => {
       onCodeBlock: vi.fn(),
       onToggleSidebar: vi.fn(),
       onPrint: vi.fn(),
+      onCopyAsMarkdown: vi.fn(),
     };
     setupKeyboard(handlers);
     const field = document.createElement(tag);

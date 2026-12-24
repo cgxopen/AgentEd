@@ -55,8 +55,11 @@ import { markdownOfBlocks } from './document-markdown';
 export const MAX_MARKDOWN_COPY_BLOCKS = 4000;
 export const MAX_MARKDOWN_COPY_SIZE = 500_000;
 
-/** Whether a slice is above the bounds; the count stops at the bound. */
-function aboveTheBounds(slice: Slice): boolean {
+/**
+ * Whether a slice is above the bounds; the count stops at the bound. Copy as
+ * Markdown asks it too, to say so rather than copy the words alone (#910).
+ */
+export function aboveTheCopyBounds(slice: Slice): boolean {
   if (slice.content.size > MAX_MARKDOWN_COPY_SIZE) return true;
   let blocks = 0;
   slice.content.descendants((node) => {
@@ -69,7 +72,7 @@ function aboveTheBounds(slice: Slice): boolean {
 
 /** The markdown for a copied slice, or the empty string to leave it to TipTap. */
 export function clipboardMarkdown(slice: Slice, state: EditorState): string {
-  if (aboveTheBounds(slice)) return '';
+  if (aboveTheCopyBounds(slice)) return '';
   const inline = inlineMarkdown(state);
   if (inline !== null) return inline;
   return markdownOfBlocks(asBlocks(slice.content, state.schema), state.schema);

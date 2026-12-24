@@ -251,6 +251,7 @@ To open a file from the terminal, add its name to the command: `./AgentEd_*_amd6
 | `Ctrl+O` | `Cmd+O` | Open |
 | `Ctrl+P` | `Cmd+P` | Print; Export to PDF is in the File menu |
 | `Ctrl+C` / `Ctrl+X` | `Cmd+C` / `Cmd+X` | Copy / Cut |
+| `Ctrl+Shift+C` | `Cmd+Shift+C` | Copy as Markdown: the selection, or the whole document with nothing selected |
 | `Ctrl+V` / `Ctrl+Shift+V` | `Cmd+V` / `Cmd+Shift+V` | Paste, interpreting Markdown / Paste as plain text |
 | `Ctrl+F` / `Ctrl+H` | `Cmd+F` / `Cmd+Option+F` | Find / Replace |
 | `Ctrl+Enter` in the Replace field | `Cmd+Enter` in the Replace field | Replace All |
