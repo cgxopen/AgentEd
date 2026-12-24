@@ -176,11 +176,11 @@ describe('setupMenu', () => {
  * so an id moved onto the wrong label reddens as well as a handler moved onto
  * the wrong id.
  *
- * **Not covered, stated rather than implied**: which command `main.ts` hands to
- * each key. It cannot be imported without booting the application. The commands
- * with their own tests are reached through the objects `main.ts` spreads —
- * `insertMenuCallbacks`, `tableMenuCallbacks` and `codeBlockRoutes` — and the
- * rest are one line each in `main.ts`.
+ * **Not covered here, stated rather than implied**: which command `main.ts`
+ * hands to each key. `src/main-menu.test.ts` holds that since #907: it starts
+ * the whole of `main.ts` and chooses the entries. The commands with their own
+ * tests are reached through the objects `main.ts` spreads, among them
+ * `insertMenuCallbacks`, `tableMenuCallbacks` and `codeBlockRoutes`.
  */
 const ENTRIES: ReadonlyArray<
   readonly [panel: string, label: string, id: string, handler: keyof MenuCallbacks | null]
@@ -836,10 +836,10 @@ describe('nothing in the stylesheet moves for someone who asked for less motion 
  * pointing the rule entry at the checklist command turned zero of 2813 tests
  * red.
  *
- * **What is still not covered, stated rather than implied**: `main.ts` cannot
- * be imported without booting the application, so no test here watches it. The
- * compiler does instead — `MenuCallbacks` requires both keys, so a `main.ts`
- * that stopped supplying them would not build.
+ * **What is not covered here, stated rather than implied**: that `main.ts`
+ * hands the menu this object. The compiler holds that both keys are supplied,
+ * since `MenuCallbacks` requires them, and `src/main-menu.test.ts`, which
+ * starts the whole of `main.ts` (#907), holds what the two entries then do.
  *
  * No layout is involved in any of it, so nothing here is owed to a manual pass.
  */

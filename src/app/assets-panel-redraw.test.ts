@@ -57,19 +57,19 @@ function bar(): Sidebar {
  * redraw expensive, or makes it fire on every keystroke, is caught here.
  *
  * **What is not here**: that `main.ts` asks on the crossing and not on an
- * ordinary edit is wiring over an editor, and the manual pass is where it is
- * seen. These rows are the two halves that are countable.
+ * ordinary edit is wiring over an editor, driven by `src/main-parts.test.ts`
+ * since #907. These rows are the two halves that are countable.
  */
 /**
- * **The wiring is read rather than driven, and that is stated.** `main.ts` is
- * the bootstrap: importing it runs the application, so no row can start it and
- * watch a transaction. Building the repair backwards confirms the gap - taking
- * the redraw out leaves the whole suite green - so what is held here is the
- * mechanism at its one address, the shape `toolbar-floor.test.ts` and
- * `header-room-triggers.test.ts` use for the same reason. That the panel is
- * right on screen after the last picture goes is the manual pass.
+ * **The wiring is read here rather than driven, and that is stated.** What is
+ * held is the mechanism at its one address, the shape `toolbar-floor.test.ts`
+ * and `header-room-triggers.test.ts` use. When it was written no test started
+ * `main.ts`, and taking the redraw out left the whole suite green; since #907
+ * `src/main-parts.test.ts` starts it, deletes the last picture and watches the
+ * panel being drawn again. That the panel is right on screen is the manual
+ * pass.
  */
-describe('#418 point f, the wiring the harness cannot start', () => {
+describe('#418 point f, the wiring read where it is written', () => {
   const flat = mainSource.replace(/\s+/g, ' ');
 
   it('the redraw is asked on the crossing, not on every edit', () => {

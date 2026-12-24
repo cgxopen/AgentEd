@@ -140,8 +140,8 @@ describe('the chord and the entry show the bar at an empty caret', () => {
   });
 
   it('main.ts hands the menu the callbacks of this module, and writes neither handler by hand', () => {
-    // The wiring itself is not observable without the whole application, so
-    // it is read where it is written: the object `main.ts` gives `setupMenu`.
+    // Read where it is written: the object `main.ts` gives `setupMenu`. What
+    // the two entries do in the whole application is in `main-menu.test.ts`.
     const call = mainSource.slice(mainSource.indexOf('setupMenu(\n'));
     const object = call.slice(0, call.indexOf('\n  },\n'));
     expect(object).toContain('...formattingToolbarMenuCallbacks(editor),');
