@@ -128,6 +128,17 @@ jobs:
       - run: npm ci
         timeout-minutes: 10
 
+      # The version the AppImage states about itself (#902), read from the file
+      # the bundler reads it from, so it is typed nowhere else.
+      - name: 'Linux: read the version of the build'
+        id: version
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         # The action runs the frontend build and the Rust build and then
         # uploads the assets, so this is the compile step and the widest
@@ -156,6 +167,14 @@ jobs:
           # macOS matrix line sets a hyphen. A line without the field leaves
           # the variable empty, and the Windows build reads no APPLE_ variable.
           APPLE_SIGNING_IDENTITY: ${{ matrix.signing }}
+          # Where an AppImage updater finds the next release, and the version
+          # written in the desktop entry of the AppImage (#902). Read by the
+          # AppImage plugin of linuxdeploy, which the Tauri bundler starts with
+          # the environment it has; the Windows and macOS builds read neither.
+          # AgentEd itself checks for no update (Q3): these are for the
+          # AppImage manager a person may use.
+          LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|cgxopen|AgentEd|latest|AgentEd_*_amd64.AppImage.zsync'
+          LDAI_VERSION: ${{ steps.version.outputs.version }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'AgentEd ${{ github.ref_name }}'
@@ -305,6 +324,85 @@ jobs:
             echo "::error::The AppImage needs GLIBC_$highest, above the floor $APPIMAGE_FLOOR."
             exit 1
           fi
+
+      # ── The update information of the AppImage, and its .zsync (#902) ──
+      #
+      # An AppImage updater reads the update section of the file a person has,
+      # finds the .zsync of the latest release through it, and downloads only
+      # the parts that changed. The plugin that writes all of it comes from a
+      # rolling release, so nothing here is taken as given: the AppImage is
+      # downloaded back from the draft, and its section, its desktop entry and
+      # the .zsync are held to it before the .zsync is uploaded, which
+      # tauri-action does not do. curate-assets then hashes the .zsync as it
+      # hashes every other asset.
+      - name: 'Linux: the AppImage can be updated, and its .zsync joins the draft'
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          UPDATE_INFORMATION: 'gh-releases-zsync|cgxopen|AgentEd|latest|AgentEd_*_amd64.AppImage.zsync'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(src-tauri/target/release/bundle/deb/*.deb)
+          if [ "${#debs[@]}" -ne 1 ]; then
+            echo "::error::Expected one .deb, found ${#debs[@]}."
+            exit 1
+          fi
+          # The version the bundler built, read from the deb beside the AppImage.
+          version=$(dpkg-deb --field "${debs[0]}" Version)
+          name="AgentEd_${version}_amd64.AppImage"
+
+          # The plugin writes the .zsync in the folder it runs from, src-tauri as
+          # measured on #902, and not beside the AppImage; the whole checkout is
+          # searched, so a second one is seen wherever it is.
+          mapfile -t zsyncs < <(find "$PWD" -name node_modules -prune -o -type f -name '*.zsync' -print)
+          if [ "${#zsyncs[@]}" -ne 1 ]; then
+            echo "::error::Expected one .zsync, found ${#zsyncs[@]}: ${zsyncs[*]}"
+            exit 1
+          fi
+          zsync="${zsyncs[0]}"
+          if [ "$(basename "$zsync")" != "$name.zsync" ]; then
+            echo "::error::The .zsync is named $(basename "$zsync"), not $name.zsync."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/uploaded"
+          cd "$RUNNER_TEMP/uploaded"
+          gh release download "$TAG" --pattern "$name" --repo "${{ github.repository }}" --clobber
+
+          objcopy --dump-section .upd_info=upd_info "$name" /dev/null
+          information=$(tr -d '\0' < upd_info)
+          echo "Update information: $information"
+          if [ "$information" != "$UPDATE_INFORMATION" ]; then
+            echo "::error::The update section of the AppImage does not hold $UPDATE_INFORMATION."
+            exit 1
+          fi
+
+          chmod +x "$name"
+          # Without a version the entry is a link out of what is extracted, so
+          # a file that cannot be read counts as one that states nothing.
+          "./$name" --appimage-extract AgentEd.desktop > /dev/null
+          stated=$(sed -n 's/^X-AppImage-Version=//p' squashfs-root/AgentEd.desktop || true)
+          echo "X-AppImage-Version: $stated"
+          if [ "$stated" != "$version" ]; then
+            echo "::error::The desktop entry of the AppImage does not state version $version."
+            exit 1
+          fi
+
+          # The header of a .zsync is text, up to its first empty line.
+          header=$(LC_ALL=C sed '/^$/q' "$zsync")
+          echo "$header"
+          sha1=$(sha1sum "$name" | cut -d ' ' -f 1)
+          for line in "Filename: $name" "URL: $name" "SHA-1: $sha1"; do
+            if ! grep -qxF "$line" <<< "$header"; then
+              echo "::error::The .zsync does not say $line."
+              exit 1
+            fi
+          done
+
+          gh release upload "$TAG" "$zsync" --repo "${{ github.repository }}" --clobber
 
       # ── The macOS bundle a user downloads, checked on the runner (#555) ──
       #
