@@ -18,6 +18,7 @@ import {
   type,
 } from './test-support/person';
 import { type StartedApp, settle, startApp, stopApp } from './test-support/started-app';
+import { NO_RELATED_ITEMS } from './ui/sidebar';
 
 afterEach(stopApp);
 
@@ -240,7 +241,7 @@ describe('the window of each system', () => {
 
 describe('a browser tab, with no process', () => {
   /** The handles a browser gives for one document and the folder it is in. */
-  function pickers(text: string): void {
+  function pickers(text: string, withPicture = true): void {
     const file = (name: string, content: string) => ({
       kind: 'file',
       name,
@@ -267,7 +268,7 @@ describe('a browser tab, with no process', () => {
     const document = file('a.md', text);
     vi.stubGlobal('showOpenFilePicker', async () => [document]);
     vi.stubGlobal('showDirectoryPicker', async () =>
-      folder('d', [document, folder('assets', [file('p.png', 'png')])]),
+      folder('d', [document, ...(withPicture ? [folder('assets', [file('p.png', 'png')])] : [])]),
     );
   }
   afterEach(() => void vi.unstubAllGlobals());
@@ -280,6 +281,15 @@ describe('a browser tab, with no process', () => {
     expect(isShown(offer)).toBe(true);
     await click(offer);
     expect(byId('sidebar-tree').textContent).toContain('p.png');
+  });
+
+  it('says so where the folder given holds nothing beside the document', async () => {
+    pickers('![p](assets/p.png)\n', false);
+    await startApp({ web: true });
+    await press('Ctrl+O');
+    await click(document.querySelector('.sidebar-access-offer'));
+    expect(isShown(byId('sidebar'))).toBe(true);
+    expect(document.querySelector('.sidebar-note')?.textContent).toBe(NO_RELATED_ITEMS);
   });
 
   it('asks the browser to hold a tab with unsaved text, and no other', async () => {

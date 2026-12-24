@@ -236,6 +236,16 @@ describe('a document that holds a picture', () => {
     expect(isShown(byId('assets-popover'))).toBe(false);
   });
 
+  it('the panel shut and opened again from its button keeps that picture in grey', async () => {
+    await start(PICTURE, { files });
+    await click(byId('sidebar-toggle'));
+    expect(isShown(byId('sidebar'))).toBe(false);
+    await click(byId('sidebar-toggle'));
+    expect(isShown(byId('sidebar'))).toBe(true);
+    expect(treeRow('p.png')?.className).not.toContain('sidebar-file-unused');
+    expect(treeRow('q.png')?.className).toContain('sidebar-file-unused');
+  });
+
   it('one of two pictures deleted turns grey at once, and the folder is not read again', async () => {
     const app = await start('![q](assets/q.png)\n\n![p](assets/p.png)\n', { files });
     const asked = app.process.asked('markdown_tree').length;
