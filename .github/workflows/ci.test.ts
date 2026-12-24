@@ -494,6 +494,50 @@ describe('every Linux bundle is checked against the glibc floor it declares (#55
   });
 });
 
+describe('the AppImage of a release can be updated by an AppImage manager (#902)', () => {
+  /**
+   * An AppImage without its update information starts and runs as one with it,
+   * and a release without the .zsync looks complete, so both would be lost in
+   * silence. The step in release.yml reads the built files; what is pinned
+   * here is that the build is given the two values and that the step is there,
+   * since only a tag runs that file.
+   */
+  const INFORMATION = 'gh-releases-zsync|cgxopen|AgentEd|latest|AgentEd_*_amd64.AppImage.zsync';
+  const all = steps(RELEASE);
+  const build = all.findIndex((step) => /^uses: tauri-apps\/tauri-action@/m.test(step));
+  const NAME = "name: 'Linux: the AppImage can be updated, and its .zsync joins the draft'\n";
+  const at = all.findIndex((step) => step.startsWith(NAME));
+
+  it('gives the build the update information, and the version it is built with', () => {
+    expect(all[build]).toContain(`\n          LDAI_UPDATE_INFORMATION: '${INFORMATION}'\n`);
+    expect(all[build]).toMatch(
+      /^ {10}LDAI_VERSION: \$\{\{ steps\.version\.outputs\.version \}\}$/m,
+    );
+    const version = all.findIndex((step) => /^ {8}id: version$/m.test(step));
+    expect(version, 'no step reads the version').toBeGreaterThan(-1);
+    expect(version).toBeLessThan(build);
+    expect(all[version]).toContain("require('./src-tauri/tauri.conf.json').version");
+  });
+
+  it('checks the uploaded AppImage and its .zsync, and only then uploads the .zsync', () => {
+    expect(at, 'no .zsync step').toBeGreaterThan(build);
+    const step = all[at];
+    expect(step).toMatch(/^ {8}if: matrix\.platform == 'ubuntu-22\.04'$/m);
+    expect(step).toMatch(/^ {8}timeout-minutes: \d+$/m);
+    expect(step).toContain(`\n          UPDATE_INFORMATION: '${INFORMATION}'\n`);
+    const inOrder = [
+      'Expected one .zsync, found',
+      'gh release download "$TAG" --pattern "$name"',
+      '"$information" != "$UPDATE_INFORMATION"',
+      '"$stated" != "$version"',
+      '"Filename: $name" "URL: $name" "SHA-1: $sha1"',
+      'gh release upload "$TAG" "$zsync"',
+    ].map((part) => step.indexOf(part));
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
+  });
+});
+
 describe('the documents the round-trip guard reads can start the job that runs it (#118)', () => {
   /**
    * The failure this pins is the one that produced #118: `ci.yml` gates the
