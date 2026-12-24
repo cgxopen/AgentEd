@@ -1,0 +1,49 @@
+# Throwaway for step zero of #910: what Copy and Copy as Markdown put on the
+# clipboard of the system on Windows and macOS, and what Firefox does with the
+# chord. Built from main plus the spike of this branch. Never merged.
+name: measure-910
+on:
+  push:
+    branches: [measure/910-copy]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable branch, 2026-10-01
+        with: { toolchain: stable }
+      - run: npm ci
+      - run: npx tauri build --no-bundle --config '{"build":{"beforeBuildCommand":"npx vite build"}}'
+        timeout-minutes: 35
+      - run: node .github/measure-910/make.mjs docs
+      - if: runner.os == 'Windows'
+        timeout-minutes: 8
+        run: powershell -STA -ExecutionPolicy Bypass -File .github/measure-910/win.ps1 "$(cygpath -w "$PWD/src-tauri/target/release/agented.exe")" "$(cygpath -w "$PWD/docs")"
+      - if: runner.os == 'macOS'
+        timeout-minutes: 12
+        run: bash .github/measure-910/mac.sh "$PWD/src-tauri/target/release/agented" "$PWD/docs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with: { name: "measure-910-${{ matrix.os }}", path: measure-910/ }
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: sudo timeout 240 apt-get update && sudo timeout 240 apt-get install -y xvfb xdotool xclip openbox imagemagick
+      - run: npm ci && npx vite build && bash .github/measure-910/firefox.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with: { name: measure-910-firefox, path: measure-910/ }

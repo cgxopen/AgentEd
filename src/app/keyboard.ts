@@ -1,4 +1,5 @@
 import { isModHeld } from '../ui/chord-label';
+import { isCopyMarkdownChord } from './copy-markdown';
 
 export interface KeyboardHandlers {
   onSave: () => void;
@@ -10,6 +11,14 @@ export interface KeyboardHandlers {
   onToggleSidebar: () => void;
   /** File, Print (#725). */
   onPrint: () => void;
+  /** Edit, Copy as Markdown (#910). */
+  onCopyAsMarkdown: () => void;
+}
+
+function inFieldOrDialog(event: KeyboardEvent): boolean {
+  const { target } = event;
+  if (target instanceof Element && target.matches('input, textarea, select')) return true;
+  return document.querySelector('.dialog-overlay:not(.hidden)') !== null;
 }
 
 /**
@@ -35,6 +44,12 @@ export interface KeyboardHandlers {
 export function setupKeyboard(handlers: KeyboardHandlers): void {
   document.addEventListener('keydown', (e) => {
     if (!isModHeld(e)) return;
+
+    if (isCopyMarkdownChord(e)) {
+      e.preventDefault();
+      if (!inFieldOrDialog(e)) handlers.onCopyAsMarkdown();
+      return;
+    }
 
     if (e.key === 's' && !e.shiftKey) {
       e.preventDefault();

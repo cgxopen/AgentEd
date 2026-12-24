@@ -26,6 +26,10 @@ export interface MenuCallbacks {
   onUndo: () => void;
   onRedo: () => void;
   onSelectAll: () => void;
+  /** Edit, Copy: what Ctrl+C does in the document (#910). */
+  onCopy: () => void;
+  /** Edit, Copy as Markdown: the selection or the whole document, as Ctrl+Shift+C (#910). */
+  onCopyAsMarkdown: () => void;
   /** Edit, Formatting toolbar: the bar at the caret, as Ctrl+Shift+F (#809). */
   onFormattingToolbar: () => void;
   onInsertTable: () => void;
@@ -90,6 +94,7 @@ export type EntryAvailability = Readonly<Record<string, boolean>>;
  */
 const GREYABLE_ENTRIES: ReadonlyArray<readonly [id: string, key: string]> = [
   ['menu-rename', 'rename'],
+  ['menu-copy', 'copy'],
   ['menu-image-description', 'imageDescription'],
   ['menu-insert-footnote', 'insertFootnote'],
   ['menu-insert-link', 'insertLink'],
@@ -343,6 +348,8 @@ export function setupMenu(
   bind('menu-undo', callbacks.onUndo);
   bind('menu-redo', callbacks.onRedo);
   bind('menu-select-all', callbacks.onSelectAll);
+  bind('menu-copy', callbacks.onCopy);
+  bind('menu-copy-markdown', callbacks.onCopyAsMarkdown);
   bind('menu-format-toolbar', callbacks.onFormattingToolbar);
   bind('menu-image-description', callbacks.onImageDescription);
   bind('menu-insert-table', callbacks.onInsertTable);

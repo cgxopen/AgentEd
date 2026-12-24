@@ -19,3 +19,14 @@ export async function copyText(text: string): Promise<boolean> {
     return false;
   }
 }
+
+export async function copyTextMadeBy(make: () => string): Promise<boolean> {
+  const blob = Promise.resolve().then(() => new Blob([make()], { type: 'text/plain' }));
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+    return true;
+  } catch (error) {
+    console.warn('[agented] clipboard write refused:', error);
+    return false;
+  }
+}
