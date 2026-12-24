@@ -114,9 +114,9 @@
   },
   "npmCopyright": {
     "dompurify": {
-      "version": "3.5.1",
+      "version": "3.5.2",
       "copyright": "(c) Cure53 and other contributors",
-      "source": "the @license header of dist/purify.es.mjs in dompurify 3.5.1; its LICENSE is the Apache text and its LICENSE-MPL the MPL text, neither with a copyright line (#492)"
+      "source": "the @license header of dist/purify.es.mjs in dompurify 3.5.2; its LICENSE is the Apache text and its LICENSE-MPL the MPL text, neither with a copyright line (#492)"
     }
   },
   "npmScopes": {
