@@ -18,10 +18,11 @@
  * `setContent` carries `preventUpdate` and `update` is not emitted for
  * it. That is what the open-path tests below catch.
  *
- * The wiring is restated in `rig()` rather than imported, because
- * `main.ts` is the application entry point and importing it would boot
- * the whole product. `rig()` is that subscription and nothing
- * else; the badge module's own contract is covered in
+ * The wiring is restated in `rig()` rather than imported: `rig()` is
+ * that subscription and nothing else, over an editor of its own. The
+ * subscription `main.ts` itself makes is held by
+ * `src/main-parts.test.ts`, which starts the whole application (#907);
+ * the badge module's own contract is covered in
  * `src/ui/document-badges.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
