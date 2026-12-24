@@ -41,8 +41,16 @@ jobs:
       - name: Install Linux system deps
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          for attempt in 1 2; do
+            if sudo timeout 120 apt-get update \
+              && sudo timeout 300 apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf; then
+              exit 0
+            fi
+            echo "::warning::apt attempt ${attempt} stalled or failed."
+            sleep 5
+          done
+          echo "::error::apt did not complete within its budget after 2 attempts."
+          exit 1
       - run: npm ci
       - name: The version of this line, and the variables only where the line sets them
         env:
@@ -65,9 +73,8 @@ jobs:
       - name: What the build left
         run: |
           set -euo pipefail
-          find / -name '*.zsync' -newer "$RUNNER_TEMP/before" -not -path '/proc/*' 2>/dev/null || true
           mkdir out
-          find . -name '*.zsync' -not -path './out/*' -not -path './node_modules/*' -exec cp -v {} out/ \;
+          find . -name '*.zsync' -print -not -path './out/*' -not -path './node_modules/*' -exec cp -v {} out/ \;
           cp src-tauri/target/release/bundle/appimage/*.AppImage src-tauri/target/release/bundle/deb/*.deb out/
           ls -l out; sha1sum out/*
           git status --short
