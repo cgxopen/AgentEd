@@ -1,44 +1,109 @@
-# Throwaway for #902, never merged: does the update information reach the
-# AppImage plugin through tauri-action and the Tauri bundler, where does the
-# .zsync land, and what do the deb and the job look like with it and without.
-# No tagName is given, so tauri-action builds and touches no release.
+# Throwaway for #902, never merged: the steps of release.yml as they are on the
+# branch, on the Linux line alone, with no tag, no release and a stand-in for gh.
 name: measure-902
+
+# Ceilings (#47). Same shape and same reasoning as `ci.yml`, which carries the
+# argument in full: every network or compile step gets its own
+# `timeout-minutes`, every job a backstop above a fully cold healthy run, and
+# queue time is covered by none of them.
+#
+# The numbers were first transcribed from a job of the same shape -
+# `scheduled.yml` builds Windows with no cargo cache, exactly as this does, and
+# its Windows job took 708 seconds on run 34037705792. Three tags have since
+# been built here, and measured against them:
+#
+#   tag               run          build-and-draft  tauri-action step  curate-assets
+#   v0.2.0-preview.1  36012215008  482 s            436 s              17 s
+#   v0.2.0-preview.2  36692366477  662 s            603 s              20 s
+#   v0.2.0-preview.3  37479884948  589 s            510 s              22 s
+#
+# The widest, 662 s for the job and 603 s for the step, is under a quarter of
+# the 60 and the 45 minutes below. The ceilings stay as they are: a release is
+# built cold every time, and a timeout costs a whole rerun of it, so the
+# margin is what they are for.
 
 on:
   push:
     branches: [measure/902-zsync]
 
+# The token every job of this file runs with, unless the job declares its
+# own block (#672, as #661 did for ci.yml): contents read, and every scope
+# not named here none, save metadata, which GitHub always grants read. A
+# job-level block replaces this one rather than adding to it. The two jobs
+# that write to the release declare contents write on themselves:
+# build-and-draft, whose tauri-action creates the draft release and uploads
+# its assets with GITHUB_TOKEN, and curate-assets, which deletes and uploads
+# assets with gh release. No other scope is used.
 permissions:
   contents: read
 
 jobs:
-  measure:
-    name: ${{ matrix.label }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
+  build-and-draft:
     strategy:
       fail-fast: false
+      # A release builds Windows, macOS and, since #550, Linux, labelled
+      # experimental: the deb and, since #886, an AppImage, on ubuntu-22.04 as
+      # the scheduled build builds the deb, so the glibc the binary needs is
+      # that of 22.04 and the floor the deb declares holds (checked below).
+      # The scheduled build leaves the AppImage out for its size and says so.
+      # No rpm by owner decision 4 on #550:
+      # nobody has installed one on an rpm distribution. The scheduled build keeps
+      # building it, with the same desktop entry and floor.
+      #
+      # macOS is Apple Silicon alone, ad-hoc signed over the whole bundle, by
+      # owner decision on #538, whose step zero measured it on scheduled runs:
+      # - macos-latest is Apple Silicon and with no --target builds aarch64
+      #   only, a 3.5 MB .dmg, the class of the Windows installer, in about
+      #   three minutes. Intel and universal builds were measured and left
+      #   out: the Macs the owner tests on are Apple Silicon.
+      # - With no signing identity only the binary is signed, by the linker,
+      #   and the bundle is not sealed. APPLE_SIGNING_IDENTITY set to a hyphen
+      #   signs the whole bundle ad hoc and seals its resources, with no
+      #   certificate, at a size within 0.6 percent.
+      # - Ad hoc is not notarized: Gatekeeper is expected to ask the user to
+      #   allow the app once, in Privacy and Security. Read, not yet seen;
+      #   the owner meets it first on the v0.2.0-preview.4 test.
       matrix:
         include:
-          - label: with-1.1.2
-            version: '1.1.2'
-            info: 'gh-releases-zsync|cgxopen|AgentEd|latest|AgentEd_*_amd64.AppImage.zsync'
-          - label: with-1.1.3
-            version: '1.1.3'
-            info: 'gh-releases-zsync|cgxopen|AgentEd|latest|AgentEd_*_amd64.AppImage.zsync'
-          - label: without-1.1.2
-            version: '1.1.2'
-            info: ''
+          - platform: ubuntu-22.04
+            args: '--bundles deb,appimage'
+            target: ''
+
+    runs-on: ${{ matrix.platform }}
+    # Above a fully cold healthy run by a wide margin: the same job in
+    # `scheduled.yml`, then `nightly.yml`, which also builds with no cargo cache, took 708 seconds.
+    timeout-minutes: 60
+    # tauri-action finds or creates the draft release of the tag, updates it,
+    # and lists, deletes and uploads its assets (#672): every call it makes is
+    # on the releases of this repository, which contents write covers.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 10
         with:
           node-version: 24
           cache: 'npm'
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # a commit of master, not of the stable branch; the toolchain is named below
+        timeout-minutes: 10
         with:
           toolchain: stable
+          targets: ${{ matrix.target }}
+
       - name: Install Linux system deps
+        # #227 left the step so Linux could return as one matrix line, which
+        # it did with #550.
+        #
+        # The ceiling that catches a stall is the per-attempt `timeout`, not
+        # the step's: apt has legitimately taken 19m 44s in `ci.yml` and
+        # succeeded, so a single tight ceiling would clip a passing run. The
+        # loop below is copied from `ci.yml` rather than rewritten, so all
+        # three workflows say the same thing.
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 16
         run: |
           set -euo pipefail
           for attempt in 1 2; do
@@ -51,36 +116,311 @@ jobs:
           done
           echo "::error::apt did not complete within its budget after 2 attempts."
           exit 1
+
       - run: npm ci
-      - name: The version of this line, and the variables only where the line sets them
-        env:
-          VERSION_WANTED: ${{ matrix.version }}
-          INFO: ${{ matrix.info }}
+        timeout-minutes: 10
+
+      # The version the AppImage states about itself (#902), read from the file
+      # the bundler reads it from, so it is typed nowhere else.
+      - name: 'Linux: read the version of the build'
+        id: version
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 1
         run: |
           set -euo pipefail
-          sed -i "s/^  \"version\": \"[^\"]*\"/  \"version\": \"$VERSION_WANTED\"/" src-tauri/tauri.conf.json
-          grep '"version"' src-tauri/tauri.conf.json
-          if [ -n "$INFO" ]; then
-            echo "LDAI_UPDATE_INFORMATION=$INFO" >> "$GITHUB_ENV"
-            echo "LDAI_VERSION=$VERSION_WANTED" >> "$GITHUB_ENV"
-          fi
-          touch "$RUNNER_TEMP/before"
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
+        # The action runs the frontend build and the Rust build and then
+        # uploads the assets, so this is the compile step and the widest
+        # ceiling in the file. 45, as the same build carries in
+        # `scheduled.yml`; the upload it adds is a few megabytes, and about 80
+        # on the Linux line, for the AppImage (#886).
+        timeout-minutes: 45
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The commit this release is of, passed explicitly (#41). The action
+          # runs the frontend build internally, and `vite.config.ts` no longer
+          # falls back to `GITHUB_SHA` — so without this a released installer
+          # would report `local development build (not from CI)` under About,
+          # which is visibly wrong to a user rather than quietly wrong. On a
+          # tag push `github.sha` is the tagged commit, which is the commit
+          # anyone means.
+          #
+          # **That this `env:` reaches the build the action starts was
+          # measured on v0.2.0-preview.3** (run 37479884948, the first tag
+          # built through tauri-action 1.0.0): its installer, checked by the
+          # owner on Windows on 2026-10-06, reads Build eb0527e under About.
+          # Only a tag runs this file, so the contract assertion in
+          # ci.test.ts guards the wiring between releases.
           AGENTED_BUILD_COMMIT: ${{ github.sha }}
+          # The ad-hoc signature over the whole macOS bundle (#538): the
+          # macOS matrix line sets a hyphen. A line without the field leaves
+          # the variable empty, and the Windows build reads no APPLE_ variable.
+          APPLE_SIGNING_IDENTITY: ${{ matrix.signing }}
+          # Where an AppImage updater finds the next release, and the version
+          # written in the desktop entry of the AppImage (#902). Read by the
+          # AppImage plugin of linuxdeploy, which the Tauri bundler starts with
+          # the environment it has; the Windows and macOS builds read neither.
+          # AgentEd itself checks for no update (Q3): these are for the
+          # AppImage manager a person may use.
+          LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|cgxopen|AgentEd|latest|AgentEd_*_amd64.AppImage.zsync'
+          LDAI_VERSION: ${{ steps.version.outputs.version }}
         with:
-          args: '--bundles deb,appimage'
-      - name: What the build left
+          args: ${{ matrix.args }}
+
+      # ── The glibc the Linux binary needs, against the floor it declares (#550) ──
+      #
+      # The deb declares libc6 (>= 2.34) and the rpm libc.so.6(GLIBC_2.34)(64bit),
+      # in src-tauri/tauri.linux.conf.json. The binary needs the glibc of the
+      # runner that built it, and nothing else holds the two together: the
+      # floor rides on the ubuntu-22.04 image, which GitHub will retire one
+      # day, and a build on a newer image would still install on an older
+      # system and fail at launch on a missing symbol. So the binary in the
+      # deb is read, and the job fails if it needs a GLIBC_ version above the
+      # floor, or if the deb no longer declares the floor this step holds.
+      - name: 'Linux: the binary needs no glibc above the declared floor'
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 5
+        env:
+          GLIBC_FLOOR: '2.34'
         run: |
           set -euo pipefail
-          mkdir out
-          find . -name '*.zsync' -print -not -path './out/*' -not -path './node_modules/*' -exec cp -v {} out/ \;
-          cp src-tauri/target/release/bundle/appimage/*.AppImage src-tauri/target/release/bundle/deb/*.deb out/
-          ls -l out; sha1sum out/*
-          git status --short
-          sha256sum ~/.cache/tauri/* || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: measure-902-${{ matrix.label }}
-          path: out/
-          retention-days: 5
+          shopt -s nullglob
+          debs=(src-tauri/target/release/bundle/deb/*.deb)
+          if [ "${#debs[@]}" -ne 1 ]; then
+            echo "::error::Expected one .deb, found ${#debs[@]}."
+            exit 1
+          fi
+          depends=$(dpkg-deb --field "${debs[0]}" Depends)
+          echo "Depends: $depends"
+          if ! grep -qF "libc6 (>= $GLIBC_FLOOR)" <<< "$depends"; then
+            echo "::error::The deb does not declare libc6 (>= $GLIBC_FLOOR)."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/deb"
+          dpkg-deb -x "${debs[0]}" "$RUNNER_TEMP/deb"
+          # grep answers 1 when it reads no GLIBC_ symbol; || true lets the
+          # step reach the error below that says so, rather than end here
+          # through pipefail. A failing objdump still ends the step.
+          versions=$(objdump -T "$RUNNER_TEMP/deb/usr/bin/agented" | { grep -o 'GLIBC_[0-9][0-9.]*' || true; } | sed 's/^GLIBC_//' | sort -uV)
+          highest=$(tail -n 1 <<< "$versions")
+          echo "GLIBC_ versions needed: $(tr '\n' ' ' <<< "$versions")"
+          echo "Highest: $highest; declared floor: $GLIBC_FLOOR"
+          if [ -z "$highest" ]; then
+            echo "::error::No GLIBC_ symbol was read from the binary."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$highest" "$GLIBC_FLOOR" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]; then
+            echo "::error::The binary needs GLIBC_$highest, above the declared floor $GLIBC_FLOOR."
+            exit 1
+          fi
+
+      # ── The glibc the AppImage needs (#886) ──
+      #
+      # The AppImage carries WebKitGTK and the other libraries of the runner,
+      # but not libc, and declares nothing a package manager would check. So
+      # its AgentEd binary is held to the floor of the deb, and every ELF file
+      # in it to 2.35, the glibc of ubuntu-22.04: measured on #886, WebKitGTK,
+      # JavaScriptCore and cairo need 2.35 where the binary needs 2.34. 2.35
+      # is the floor the words on the AppImage state. The file is unpacked by
+      # its own --appimage-extract, which needs no FUSE.
+      - name: 'Linux: the AppImage needs no glibc above its floor'
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 5
+        env:
+          BINARY_FLOOR: '2.34'
+          APPIMAGE_FLOOR: '2.35'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          images=("$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage)
+          if [ "${#images[@]}" -ne 1 ]; then
+            echo "::error::Expected one .AppImage, found ${#images[@]}."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/appimage"
+          cd "$RUNNER_TEMP/appimage"
+          chmod +x "${images[0]}"
+          "${images[0]}" --appimage-extract > /dev/null
+          # The highest GLIBC_ version each ELF file needs, one line a file.
+          find squashfs-root -type f -print0 | while IFS= read -r -d '' file; do
+            [ "$(head -c 4 "$file" | tr -d '\0')" = $'\x7fELF' ] || continue
+            version=$(objdump -T "$file" | { grep -o 'GLIBC_[0-9][0-9.]*' || true; } | sed 's/^GLIBC_//' | sort -V | tail -n 1)
+            [ -z "$version" ] || echo "$version $file"
+          done | sort -V > needed.txt
+          binary=$(awk '$2 == "squashfs-root/usr/bin/agented" { print $1 }' needed.txt)
+          highest=$(tail -n 1 needed.txt | cut -d ' ' -f 1)
+          echo "The binary needs $binary, floor $BINARY_FLOOR; the AppImage needs $highest, floor $APPIMAGE_FLOOR. The highest:"
+          tail -n 5 needed.txt
+          if [ -z "$binary" ]; then
+            echo "::error::No GLIBC_ symbol was read from the binary."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$binary" "$BINARY_FLOOR" | sort -V | tail -n 1)" != "$BINARY_FLOOR" ]; then
+            echo "::error::The binary needs GLIBC_$binary, above the floor $BINARY_FLOOR."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$highest" "$APPIMAGE_FLOOR" | sort -V | tail -n 1)" != "$APPIMAGE_FLOOR" ]; then
+            echo "::error::The AppImage needs GLIBC_$highest, above the floor $APPIMAGE_FLOOR."
+            exit 1
+          fi
+
+      # ── The update information of the AppImage, and its .zsync (#902) ──
+      #
+      # An AppImage updater reads the update section of the file a person has,
+      # finds the .zsync of the latest release through it, and downloads only
+      # the parts that changed. The plugin that writes all of it comes from a
+      # rolling release, so nothing here is taken as given: the AppImage is
+      # downloaded back from the draft, and its section, its desktop entry and
+      # the .zsync are held to it before the .zsync is uploaded, which
+      # tauri-action does not do. curate-assets then hashes the .zsync as it
+      # hashes every other asset.
+      - name: A stand-in for gh, which touches no release
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/gh" <<'G'
+          #!/bin/bash
+          echo "stand-in: gh $*"
+          if [ "$2" = download ]; then cp "$GITHUB_WORKSPACE/src-tauri/target/release/bundle/appimage/$5" .; else ls -l "$4"; fi
+          G
+          chmod +x "$RUNNER_TEMP/bin/gh"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: 'Linux: the AppImage can be updated, and its .zsync joins the draft'
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          UPDATE_INFORMATION: 'gh-releases-zsync|cgxopen|AgentEd|latest|AgentEd_*_amd64.AppImage.zsync'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(src-tauri/target/release/bundle/deb/*.deb)
+          if [ "${#debs[@]}" -ne 1 ]; then
+            echo "::error::Expected one .deb, found ${#debs[@]}."
+            exit 1
+          fi
+          # The version the bundler built, read from the deb beside the AppImage.
+          version=$(dpkg-deb --field "${debs[0]}" Version)
+          name="AgentEd_${version}_amd64.AppImage"
+
+          # The plugin writes the .zsync in the folder it runs from, src-tauri as
+          # measured on #902, and not beside the AppImage; the whole checkout is
+          # searched, so a second one is seen wherever it is.
+          mapfile -t zsyncs < <(find "$PWD" -name node_modules -prune -o -type f -name '*.zsync' -print)
+          if [ "${#zsyncs[@]}" -ne 1 ]; then
+            echo "::error::Expected one .zsync, found ${#zsyncs[@]}: ${zsyncs[*]}"
+            exit 1
+          fi
+          zsync="${zsyncs[0]}"
+          if [ "$(basename "$zsync")" != "$name.zsync" ]; then
+            echo "::error::The .zsync is named $(basename "$zsync"), not $name.zsync."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/uploaded"
+          cd "$RUNNER_TEMP/uploaded"
+          gh release download "$TAG" --pattern "$name" --repo "${{ github.repository }}" --clobber
+
+          objcopy --dump-section .upd_info=upd_info "$name" /dev/null
+          information=$(tr -d '\0' < upd_info)
+          echo "Update information: $information"
+          if [ "$information" != "$UPDATE_INFORMATION" ]; then
+            echo "::error::The update section of the AppImage does not hold $UPDATE_INFORMATION."
+            exit 1
+          fi
+
+          chmod +x "$name"
+          # Without a version the entry is a link out of what is extracted, so
+          # a file that cannot be read counts as one that states nothing.
+          "./$name" --appimage-extract AgentEd.desktop > /dev/null
+          stated=$(sed -n 's/^X-AppImage-Version=//p' squashfs-root/AgentEd.desktop || true)
+          echo "X-AppImage-Version: $stated"
+          if [ "$stated" != "$version" ]; then
+            echo "::error::The desktop entry of the AppImage does not state version $version."
+            exit 1
+          fi
+
+          # The header of a .zsync is text, up to its first empty line.
+          header=$(LC_ALL=C sed '/^$/q' "$zsync")
+          echo "$header"
+          sha1=$(sha1sum "$name" | cut -d ' ' -f 1)
+          for line in "Filename: $name" "URL: $name" "SHA-1: $sha1"; do
+            if ! grep -qxF "$line" <<< "$header"; then
+              echo "::error::The .zsync does not say $line."
+              exit 1
+            fi
+          done
+
+          gh release upload "$TAG" "$zsync" --repo "${{ github.repository }}" --clobber
+
+      # ── The macOS bundle a user downloads, checked on the runner (#555) ──
+      #
+      # A signature can break with the build, the tests and the upload all
+      # green: a packaging step that changes a signed file after signing
+      # leaves a bundle Apple Silicon refuses to start. So the .dmg the step
+      # above built and uploaded is opened the way a user opens it: mounted
+      # read-only, AgentEd.app copied out of it, its signature verified over
+      # the whole bundle and found ad hoc as the matrix line sets it, then the
+      # copy started and found still running.
+      #
+      # What these steps do not prove: Gatekeeper and the first-launch prompt.
+      # A file built on the runner carries no quarantine attribute, so macOS
+      # never asks about it here; that stays the owner test on a Mac.
+      #
+      # A failure turns this job red, and curate-assets, which needs it, does
+      # not run: the draft is left with the installers and without
+      # SHA256SUMS.txt, which is what the owner sees before publishing.
+      - name: 'macOS: copy AgentEd.app out of the .dmg, as a user would'
+        if: matrix.platform == 'macos-latest'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          images=(src-tauri/target/release/bundle/dmg/*.dmg)
+          if [ "${#images[@]}" -ne 1 ]; then
+            echo "::error::Expected one .dmg, found ${#images[@]}."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/copy"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/dmg" "${images[0]}"
+          ditto "$RUNNER_TEMP/dmg/AgentEd.app" "$RUNNER_TEMP/copy/AgentEd.app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+
+      - name: 'macOS: the signature of the copy verifies, and is ad hoc'
+        if: matrix.platform == 'macos-latest'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/copy/AgentEd.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          details=$(codesign --display --verbose=2 "$app" 2>&1)
+          echo "$details"
+          if ! grep -qx 'Signature=adhoc' <<< "$details"; then
+            echo "::error::The bundle is not signed ad hoc, as the matrix line sets it."
+            exit 1
+          fi
+
+      - name: 'macOS: the copy starts and is still running after 10 seconds'
+        if: matrix.platform == 'macos-latest'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/copy/AgentEd.app"
+          open -n "$app"
+          sleep 10
+          if ! pgrep -f "$app/Contents/MacOS/" > /dev/null; then
+            echo "::error::AgentEd was not running 10 seconds after it was started."
+            exit 1
+          fi
+          # Nothing is unsaved, so the quit gate of #539 lets it go.
+          osascript -e 'quit app "AgentEd"' || true
+          for _ in $(seq 1 20); do
+            pgrep -f "$app/Contents/MacOS/" > /dev/null || exit 0
+            sleep 1
+          done
+          pkill -f "$app/Contents/MacOS/" || true
+
