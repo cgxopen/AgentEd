@@ -7,7 +7,7 @@
 import { undoDepth } from '@tiptap/pm/history';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COPY_MESSAGES } from './app/copy-markdown';
-import { MAX_MARKDOWN_COPY_BLOCKS } from './editor/clipboard-text';
+import { MAX_MARKDOWN_COPY_SIZE } from './editor/clipboard-text';
 import {
   byId,
   caretAtEnd,
@@ -27,6 +27,8 @@ import { raiseCopy, systemClipboard } from './test-support/system-clipboard';
 const A = '/d/a.md';
 const BODY = '# Alpha\n\nline **bold** end\n\n![old](assets/p.png)\n';
 const TEXT = `---\ntitle: One\n---\n\n${BODY}`;
+/** Above the size bound of Ctrl+C in one block: above the other, a start takes seconds. */
+const LONG = `**bold** ${'x'.repeat(MAX_MARKDOWN_COPY_SIZE)}`;
 const UNTOUCHED = { 'text/plain': 'as it was' };
 
 let app: StartedApp;
@@ -86,10 +88,9 @@ describe('Copy as Markdown with nothing selected', () => {
   });
 
   it('has no bound', async () => {
-    const long = 'word\n\n'.repeat(MAX_MARKDOWN_COPY_BLOCKS + 1).trimEnd();
-    await restart(`${long}\n`);
+    await restart(`${LONG}\n`);
     await press('Ctrl+Shift+C');
-    expect(clipboard.held()['text/plain'].length).toBe(long.length + 1);
+    expect(clipboard.held()['text/plain'].length).toBe(LONG.length + 1);
   });
 
   it('an empty document says so, and the clipboard stays as it was', async () => {
@@ -130,12 +131,11 @@ describe('Copy as Markdown with a selection', () => {
   });
 
   it('has no bound, where Ctrl+C writes the words alone', async () => {
-    const long = '**word**\n\n'.repeat(MAX_MARKDOWN_COPY_BLOCKS + 1).trimEnd();
-    await restart(`${long}\n`);
+    await restart(`${LONG}\n`);
     app.editor.chain().focus().selectAll().run();
-    expect(plainOfCtrlC()).toBe(long.replaceAll('**', ''));
+    expect(plainOfCtrlC()).toBe(LONG.replaceAll('**', ''));
     await press('Ctrl+Shift+C');
-    expect(clipboard.held()).toEqual({ 'text/plain': long });
+    expect(clipboard.held()).toEqual({ 'text/plain': LONG });
     expect(toasts()).toBe('');
   });
 
