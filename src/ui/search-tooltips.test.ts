@@ -86,6 +86,9 @@ describe('every other tooltip is unchanged (#352)', () => {
       ['menu-undo', 'Ctrl+Z'],
       ['menu-redo', 'Ctrl+Y'],
       ['menu-select-all', 'Ctrl+A'],
+      // The two Edit entries #910 added.
+      ['menu-copy', 'Ctrl+C'],
+      ['menu-copy-markdown', 'Ctrl+Shift+C'],
       // The Edit entry #809 added, the bar at the caret.
       ['menu-format-toolbar', 'Ctrl+Shift+F'],
       // The Insert entry #450 added, the door at a bare caret for Ctrl+K.

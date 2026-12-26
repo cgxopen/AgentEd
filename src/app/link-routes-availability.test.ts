@@ -41,6 +41,7 @@ beforeAll(() => {
     onCodeBlock: vi.fn(),
     onToggleSidebar: vi.fn(),
     onPrint: vi.fn(),
+    onCopyAsMarkdown: vi.fn(),
   });
 });
 

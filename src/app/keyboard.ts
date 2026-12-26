@@ -10,11 +10,36 @@ export interface KeyboardHandlers {
   onToggleSidebar: () => void;
   /** File, Print (#725). */
   onPrint: () => void;
+  /** Edit, Copy as Markdown (#910). */
+  onCopyAsMarkdown: () => void;
+}
+
+/**
+ * Ctrl+Shift+C, Cmd+Shift+C on a Mac (#910), and never with Alt: AltGr arrives
+ * as Ctrl and Alt on Windows.
+ *
+ * **The key decides, and its place on the keyboard only where the key is not a
+ * Latin letter**, a Cyrillic layout for instance. The branches below take
+ * either; here that would take a chord of another command: on the Turkish F
+ * layout the key at the place of C types V, so Ctrl+Shift+V would copy over
+ * the clipboard it was about to paste.
+ */
+function isCopyMarkdownChord(event: KeyboardEvent): boolean {
+  if (!event.shiftKey || event.altKey) return false;
+  if (event.key.toLowerCase() === 'c') return true;
+  return event.code === 'KeyC' && !/^[a-z]$/i.test(event.key);
+}
+
+/** Whether the key went to a field of text, or a dialog stands over the page. */
+function inFieldOrUnderDialog(event: KeyboardEvent): boolean {
+  if (event.target instanceof Element && event.target.matches('input, textarea, select'))
+    return true;
+  return document.querySelector('.dialog-overlay:not(.hidden)') !== null;
 }
 
 /**
  * Global Ctrl/Cmd shortcuts: S (save), O (open), P (print), K (link),
- * Shift+K (code block), Shift+E (the files panel). The key is Command alone on a Mac and Ctrl
+ * Shift+K (code block), Shift+E (the files panel), Shift+C (Copy as Markdown). The key is Command alone on a Mac and Ctrl
  * or Command elsewhere, by `isModHeld` (#627).
  *
  * **Save As has no chord** (owner decision of 2026-09-18). The save branch
@@ -67,6 +92,15 @@ export function setupKeyboard(handlers: KeyboardHandlers): void {
     if (e.shiftKey && (e.key === 'e' || e.key === 'E' || e.code === 'KeyE')) {
       e.preventDefault();
       handlers.onToggleSidebar();
+      return;
+    }
+    // Claimed wherever it is pressed, since a browser tab opens the element
+    // picker of its developer tools on it otherwise, measured in Chromium. In
+    // a field or under a dialog it then does nothing (#910): what is selected
+    // there is not the document.
+    if (isCopyMarkdownChord(e)) {
+      e.preventDefault();
+      if (!inFieldOrUnderDialog(e)) handlers.onCopyAsMarkdown();
       return;
     }
     if (!e.altKey && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK')) {

@@ -62,6 +62,9 @@ const CHORDS: ReadonlyMap<string, string> = new Map([
   ['menu-undo', 'Ctrl+Z'],
   ['menu-redo', 'Ctrl+Y'],
   ['menu-select-all', 'Ctrl+A'],
+  // #910: Copy is the copy of the web view, Copy as Markdown is in `keyboard.ts`.
+  ['menu-copy', 'Ctrl+C'],
+  ['menu-copy-markdown', 'Ctrl+Shift+C'],
   // #809: read from the module that binds it, as the footnote below is.
   ['menu-format-toolbar', TOOLBAR_SHORTCUT.chord],
   // #450: Insert, Link opens what Ctrl+K opens, from `keyboard.ts`.
@@ -99,16 +102,16 @@ function printed(): Array<[string, string]> {
 }
 
 describe('every entry with a chord prints it beside its name, from its tooltip (#809)', () => {
-  it('prints the fourteen chords, each equal to the tooltip, hidden from a screen reader', () => {
+  it('prints the sixteen chords, each equal to the tooltip, hidden from a screen reader', () => {
     printMenuChords(document);
     const entries = [
       ...document.querySelectorAll<HTMLElement>('#menu-dropdown [aria-keyshortcuts]'),
     ];
-    expect(entries.length).toBe(14);
+    expect(entries.length).toBe(16);
     expect(printed()).toEqual(entries.map((entry) => [entry.id, entry.title]));
     for (const span of document.querySelectorAll('#menu-dropdown .menu-chord'))
       expect(span.getAttribute('aria-hidden')).toBe('true');
-    // The fourteen are the entries of the census above, in page order.
+    // The sixteen are the entries of the census above, in page order.
     expect(printed().map(([id]) => id)).toEqual([...CHORDS.keys()]);
   });
 
@@ -131,7 +134,7 @@ describe('every entry with a chord prints it beside its name, from its tooltip (
   it('prints nothing twice when the menu is set up again', () => {
     printMenuChords(document);
     printMenuChords(document);
-    expect(printed().length).toBe(14);
+    expect(printed().length).toBe(16);
   });
 
   it('prints nothing beside an entry with no chord', () => {

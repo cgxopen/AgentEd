@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { copyText } from './clipboard';
+import { systemClipboard } from '../test-support/system-clipboard';
+import { copyText, copyTextMadeBy } from './clipboard';
 
 const originalClipboard = navigator.clipboard;
 
@@ -47,5 +48,45 @@ describe('copyText', () => {
 
     await expect(copyText('')).resolves.toBe(false);
     expect(writeText).not.toHaveBeenCalled();
+  });
+});
+
+describe('copyTextMadeBy (#910)', () => {
+  let clipboard: ReturnType<typeof systemClipboard>;
+  beforeEach(() => {
+    clipboard = systemClipboard();
+  });
+  afterEach(() => clipboard.remove());
+
+  it('asks for the clipboard before the text is made, and writes plain text alone', async () => {
+    const order: string[] = [];
+    const write = navigator.clipboard.write.bind(navigator.clipboard);
+    navigator.clipboard.write = (items) => {
+      order.push('asked');
+      return write(items);
+    };
+    const copied = copyTextMadeBy(() => {
+      order.push('made');
+      return '# A';
+    });
+    await expect(copied).resolves.toBe(true);
+    expect(order).toEqual(['asked', 'made']);
+    expect(clipboard.held()).toEqual({ 'text/plain': '# A' });
+  });
+
+  it.each([
+    ['the write is refused', () => 'text', true],
+    ['there is nothing to copy', () => '', false],
+    [
+      'the text cannot be made',
+      () => {
+        throw new Error('no');
+      },
+      false,
+    ],
+  ])('answers false and leaves the clipboard when %s', async (_name, make, refused) => {
+    if (refused) clipboard.refuse();
+    await expect(copyTextMadeBy(make)).resolves.toBe(false);
+    expect(clipboard.held()).toEqual({ 'text/plain': 'as it was' });
   });
 });

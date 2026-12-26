@@ -17,6 +17,7 @@ beforeEach(() => {
     onCodeBlock: vi.fn(),
     onToggleSidebar: vi.fn(),
     onPrint: vi.fn(),
+    onCopyAsMarkdown: vi.fn(),
   };
   setupKeyboard(handlers);
 });
@@ -40,6 +41,33 @@ describe('Ctrl+P prints (#725)', () => {
   ])('leaves %s alone', (_name, init) => {
     const event = press(init);
     expect(handlers.onPrint).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+describe('Ctrl+Shift+C copies as Markdown (#910)', () => {
+  const chord = { key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true };
+
+  it.each([
+    ['Ctrl+Shift+C', chord],
+    ['Caps Lock on, which gives the lowercase letter', { ...chord, key: 'c' }],
+    ['Cmd+Shift+C', { ...chord, ctrlKey: false, metaKey: true }],
+    ['a layout where C is elsewhere', { ...chord, code: 'KeyI' }],
+    ['a Cyrillic layout', { ...chord, key: '\u0421' }],
+  ])('fires on %s, and claims the key', (_name, init) => {
+    const event = press(init);
+    expect(handlers.onCopyAsMarkdown).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    ['Ctrl+Alt+Shift+C, as AltGr arrives on Windows', { ...chord, altKey: true }],
+    ['Ctrl+C', { ...chord, key: 'c', shiftKey: false }],
+    ['Shift+C', { ...chord, ctrlKey: false }],
+    ['Ctrl+Shift+V of the Turkish F layout, at the place of C', { ...chord, key: 'V' }],
+  ])('leaves %s alone', (_name, init) => {
+    const event = press(init);
+    expect(handlers.onCopyAsMarkdown).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
   });
 });

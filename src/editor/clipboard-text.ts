@@ -69,7 +69,14 @@ function aboveTheBounds(slice: Slice): boolean {
 
 /** The markdown for a copied slice, or the empty string to leave it to TipTap. */
 export function clipboardMarkdown(slice: Slice, state: EditorState): string {
-  if (aboveTheBounds(slice)) return '';
+  return aboveTheBounds(slice) ? '' : markdownOfSelection(slice, state);
+}
+
+/**
+ * The markdown for a copied slice whatever its size, for Copy as Markdown
+ * (#910): the person asked for markdown there and waits for it as for a save.
+ */
+export function markdownOfSelection(slice: Slice, state: EditorState): string {
   const inline = inlineMarkdown(state);
   if (inline !== null) return inline;
   return markdownOfBlocks(asBlocks(slice.content, state.schema), state.schema);

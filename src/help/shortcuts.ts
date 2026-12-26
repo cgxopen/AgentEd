@@ -53,6 +53,10 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { win: '`Ctrl+P`', action: 'Print; Export to PDF is in the File menu' },
   { win: '`Ctrl+C` / `Ctrl+X`', action: 'Copy / Cut' },
   {
+    win: '`Ctrl+Shift+C`',
+    action: 'Copy as Markdown: the selection, or the whole document with nothing selected',
+  },
+  {
     win: '`Ctrl+V` / `Ctrl+Shift+V`',
     action: 'Paste, interpreting Markdown / Paste as plain text',
   },

@@ -134,6 +134,7 @@ function answeredByListener(chord: string, row: Shortcut): boolean {
     onCodeBlock: spy('code block'),
     onToggleSidebar: spy('files panel'),
     onPrint: spy('print'),
+    onCopyAsMarkdown: spy('copy as markdown'),
   });
   vi.mocked(document.addEventListener).mockRestore();
   document.dispatchEvent(event);
