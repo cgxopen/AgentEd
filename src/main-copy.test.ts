@@ -129,12 +129,14 @@ describe('Copy as Markdown with a selection', () => {
     expect(clipboard.held()).toEqual({ 'text/plain': ' ' });
   });
 
-  it('above the bound it is not copied, and the message says what to do', async () => {
-    await restart('word\n\n'.repeat(MAX_MARKDOWN_COPY_BLOCKS + 1));
+  it('has no bound, where Ctrl+C writes the words alone', async () => {
+    const long = '**word**\n\n'.repeat(MAX_MARKDOWN_COPY_BLOCKS + 1).trimEnd();
+    await restart(`${long}\n`);
     app.editor.chain().focus().selectAll().run();
+    expect(plainOfCtrlC()).toBe(long.replaceAll('**', ''));
     await press('Ctrl+Shift+C');
-    expect(clipboard.held()).toEqual(UNTOUCHED);
-    expect(toasts()).toBe(COPY_MESSAGES.tooLarge);
+    expect(clipboard.held()).toEqual({ 'text/plain': long });
+    expect(toasts()).toBe('');
   });
 
   it('one that holds no text says so', async () => {

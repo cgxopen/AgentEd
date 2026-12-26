@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { aboveTheCopyBounds, clipboardMarkdown } from '../editor/clipboard-text';
+import { markdownOfSelection } from '../editor/clipboard-text';
 import type { MarkdownDocument } from '../formats/types';
 import { copyTextMadeBy } from '../ui/clipboard';
 import { showToast } from '../ui/toast';
@@ -20,8 +20,6 @@ import { fileAsSaved } from '../ui/token-count';
 
 /** What is said when nothing was copied. A copy that went well says nothing, as Ctrl+C. */
 export const COPY_MESSAGES = {
-  tooLarge:
-    'Not copied — the selection is too large to copy as Markdown. Select less, or click in the text to select nothing and copy the whole document.',
   emptyDocument: 'Nothing to copy — the document is empty.',
   emptySelection: 'Nothing to copy — the selection holds no text.',
   refused: 'Could not copy to the clipboard.',
@@ -45,24 +43,22 @@ function wholeDocument(document: MarkdownDocument): string {
 
 /**
  * The plain text Ctrl+C writes for the selection, which never holds the
- * metadata block: no selection of the editor reaches it.
+ * metadata block: no selection of the editor reaches it. Ctrl+C writes the
+ * words alone above the bounds of `clipboard-text.ts`; here there is no bound
+ * (owner decision of 2026-12-26).
  *
- * `clipboardMarkdown` answers the empty string for a selection it has no
+ * `markdownOfSelection` answers the empty string for a selection it has no
  * markdown for, a single space for instance, and a copy then carries the words
  * TipTap writes; the clipboard serializer of the view is asked for those.
  */
 function selectionAsMarkdown({ state, view }: Editor): string {
   const slice = state.selection.content();
-  return clipboardMarkdown(slice, state) || view.serializeForClipboard(slice).text;
+  return markdownOfSelection(slice, state) || view.serializeForClipboard(slice).text;
 }
 
 /** Copy the selection, or the whole document with nothing selected, as Markdown alone. */
 export async function copyAsMarkdown({ editor, document }: CopyDeps): Promise<void> {
   const whole = editor.state.selection.empty;
-  if (!whole && aboveTheCopyBounds(editor.state.selection.content())) {
-    showToast(COPY_MESSAGES.tooLarge, 'warn');
-    return;
-  }
   let empty = false;
   const copied = await copyTextMadeBy(() => {
     const text = whole ? wholeDocument(document()) : selectionAsMarkdown(editor);
