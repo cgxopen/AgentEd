@@ -14,9 +14,9 @@ const write = (name, raw, eol = '\n') => { const p = `${docs}\\${name}.md`; writ
 async function start(kind, file) {
   port += 1;
   const at = Date.now();
-  const p = spawn(`${exes}\\${kind}.exe`, file ? [file] : [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`, WEBVIEW2_USER_DATA_FOLDER: `${docs}\\data-${kind}` } });
+  const p = spawn(`${exes}\\${kind}.exe`, file ? [file] : [], { env: { ...process.env, AGENTED_MEASURE_ARGS: `--remote-debugging-port=${port}` } });
   let b = null;
-  for (let i = 0; i < 100 && !b; i += 1) { await wait(100); b = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 2000 }).catch(() => null); }
+  for (let i = 0; i < 60 && !b; i += 1) { await wait(100); b = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 2000 }).catch(() => null); }
   if (!b) throw new Error('no debugging port');
   let page; for (let i = 0; i < 50 && !page; i += 1) { page = b.contexts()[0]?.pages().find((x) => x.url().includes('tauri')); if (!page) await wait(100); }
   await page.waitForFunction(() => document.querySelector('#editor .tiptap'));

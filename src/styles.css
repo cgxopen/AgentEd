@@ -1181,9 +1181,16 @@ button.indicator-search:hover {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.metadata-table {
-  max-height: 30vh;
+.frontmatter-panel[open] {
+  max-height: 60%;
   overflow: auto;
+}
+.frontmatter-panel:not([open]) > summary {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.metadata-table {
   padding: 0 40px 12px;
   font-size: 13px;
 }
@@ -1199,6 +1206,10 @@ button.indicator-search:hover {
   font-weight: 400;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.metadata-table tbody th {
+  min-width: 14ch;
+  max-width: 32ch;
 }
 .metadata-table thead th {
   background: var(--surface);
@@ -3840,6 +3851,11 @@ button.document-badge:active {
   #frontmatter-panel,
   #frontmatter-input {
     border-color: #999 !important;
+  }
+
+  #frontmatter-panel {
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   pre {

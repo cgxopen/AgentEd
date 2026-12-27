@@ -28,12 +28,15 @@ jobs:
         run: |
           sed -i "s#^import type { Reading, Row } from '../formats/metadata-reading';#import type { Reading, Row } from '../formats/metadata-reading';\nimport * as eager from '../formats/metadata-reading';#; s#reader ??= import('../formats/metadata-reading');#reader ??= Promise.resolve(eager);#" src/ui/metadata-view.ts
           grep -c eager src/ui/metadata-view.ts
-      - run: npx tauri build --bundles nsis
+      # The debugging port, in this measuring build alone: the application sets its own arguments, so the variable of WebView2 is not read.
+      - run: |
+          sed -i 's|^    let window = WebviewWindowBuilder::from_config(app.handle(), config)?|    let args = format!("{args} {}", std::env::var("AGENTED_MEASURE_ARGS").unwrap_or_default());\n&|' src-tauri/src/main_window.rs
+          grep -c AGENTED_MEASURE_ARGS src-tauri/src/main_window.rs
+      - run: npx tauri build --no-bundle
         timeout-minutes: 38
         env: { AGENTED_BUILD_COMMIT: "0000000" }
       - run: |
           mkdir out; cp src-tauri/target/release/agented.exe "out/${{ matrix.kind }}.exe"
-          echo "installer ${{ matrix.kind }} $(stat -c %s src-tauri/target/release/bundle/nsis/*-setup.exe)" | tee "out/${{ matrix.kind }}.txt"
           echo "exe ${{ matrix.kind }} $(stat -c %s src-tauri/target/release/agented.exe)" | tee -a "out/${{ matrix.kind }}.txt"
           ls -l dist/assets | awk '{print $5,$9}' >> "out/${{ matrix.kind }}.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

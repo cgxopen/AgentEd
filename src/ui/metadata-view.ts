@@ -33,7 +33,6 @@ export function setupMetadataView(textarea: HTMLTextAreaElement) {
   const box = el('metadata-table');
   let timer = 0;
   let mayOpen = true;
-  let byCode = false;
   let reader: Promise<typeof import('../formats/metadata-reading')> | null = null;
 
   function say(text: string, line: string): void {
@@ -62,6 +61,7 @@ export function setupMetadataView(textarea: HTMLTextAreaElement) {
   async function read(): Promise<void> {
     window.clearTimeout(timer);
     const raw = textarea.value;
+    if (raw.trim() === '') return show(null, '');
     const t0 = performance.now();
     if (raw.length > ((window as { __m912max?: number }).__m912max ?? MAX_BLOCK)) {
       show(null, raw);
@@ -93,21 +93,19 @@ export function setupMetadataView(textarea: HTMLTextAreaElement) {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void read(), PAUSE_MS);
     if (mayOpen && !readAs.open) {
-      byCode = true;
       readAs.open = true;
     }
   });
   textarea.addEventListener('change', () => void read());
-  readAs.addEventListener('toggle', () => {
-    if (!readAs.open && !byCode) mayOpen = false;
-    byCode = false;
+  // The click and not the toggle event, which arrives later and does not say who folded it.
+  (readAs.querySelector('summary') as HTMLElement).addEventListener('click', () => {
+    if (readAs.open) mayOpen = false;
   });
 
   return {
     /** The field was filled by code: `same` for the document already on screen. */
     filled(same: boolean): void {
       if (!same) {
-        byCode = readAs.open;
         readAs.open = false;
         mayOpen = true;
       }
