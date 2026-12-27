@@ -1,48 +1,13 @@
-# Throwaway for step zero of #912: the size of the installer with yaml, and what
-# reading a metadata block costs in WebView2. Never merged.
+# Throwaway for step zero of #912: drives the executables run 52071992059 built. Never merged.
 name: measure-912
 on:
   push:
     branches: [measure/912-metadata]
 permissions:
   contents: read
+  actions: read
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: [main, lazy, eager]
-    runs-on: windows-latest
-    timeout-minutes: 45
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ matrix.kind == 'main' && 'e93aead363cf6fb68cfc90dcc20053f34e04188f' || github.sha }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable branch, 2026-10-01
-        with: { toolchain: stable }
-      - run: npm ci
-      - if: matrix.kind == 'eager'
-        run: |
-          sed -i "s#^import type { Reading, Row } from '../formats/metadata-reading';#import type { Reading, Row } from '../formats/metadata-reading';\nimport * as eager from '../formats/metadata-reading';#; s#reader ??= import('../formats/metadata-reading');#reader ??= Promise.resolve(eager);#" src/ui/metadata-view.ts
-          grep -c eager src/ui/metadata-view.ts
-      # The debugging port, in this measuring build alone: the application sets its own arguments, so the variable of WebView2 is not read.
-      - run: |
-          sed -i 's|^    let window = WebviewWindowBuilder::from_config(app.handle(), config)?|    let args = format!("{args} {}", std::env::var("AGENTED_MEASURE_ARGS").unwrap_or_default());\n&|' src-tauri/src/main_window.rs
-          grep -c AGENTED_MEASURE_ARGS src-tauri/src/main_window.rs
-      - run: npx tauri build --no-bundle
-        timeout-minutes: 38
-        env: { AGENTED_BUILD_COMMIT: "0000000" }
-      - run: |
-          mkdir out; cp src-tauri/target/release/agented.exe "out/${{ matrix.kind }}.exe"
-          echo "exe ${{ matrix.kind }} $(stat -c %s src-tauri/target/release/agented.exe)" | tee -a "out/${{ matrix.kind }}.txt"
-          ls -l dist/assets | awk '{print $5,$9}' >> "out/${{ matrix.kind }}.txt"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with: { name: "exe-${{ matrix.kind }}", path: out/ }
   measure:
-    needs: build
     runs-on: windows-latest
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
@@ -51,9 +16,25 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with: { pattern: exe-*, path: exes, merge-multiple: true }
-      - run: cat exes/*.txt
-      - run: mkdir -p drive && cd drive && npm init -y > /dev/null && npm i playwright-core@1.57.0 && cp ../.github/measure-912/win.mjs . && node win.mjs ../exes ../shots
+        with: { pattern: exe-*, path: exes, merge-multiple: true, run-id: 52071992059, github-token: "${{ github.token }}" }
+      - run: ls -l exes; mkdir -p drive && cd drive && npm init -y > /dev/null && npm i playwright-core@1.57.0 > /dev/null && cp ../.github/measure-912/*.mjs .
+      - name: diagnose
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:AGENTED_MEASURE_ARGS = '--remote-debugging-port=9222'
+          Set-Content plain.md "# T"
+          $p = Start-Process ..\exes\lazy.exe -ArgumentList "$PWD\plain.md" -PassThru -RedirectStandardError err.txt -RedirectStandardOutput out.txt
+          Start-Sleep 12
+          "exited $($p.HasExited) $($p.ExitCode)"; Get-Content err.txt, out.txt
+          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 1 | ForEach-Object { $_.CommandLine }
+          netstat -ano | Select-String 9222
+          curl.exe -s --max-time 5 http://127.0.0.1:9222/json/version
+          curl.exe -s --max-time 5 http://127.0.0.1:9222/json/list
+          node -e "import('playwright-core').then(async p=>{try{const b=await p.chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:8000});console.log('connected',b.contexts().length,b.contexts()[0].pages().map(x=>x.url()))}catch(e){console.log(e.message)}process.exit(0)})"
+          Stop-Process -Id $p.Id -Force
+        working-directory: drive
+      - run: cd drive && node win.mjs ../exes ../shots
         timeout-minutes: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
