@@ -1,0 +1,57 @@
+# Throwaway for step zero of #912: the size of the installer with yaml, and what
+# reading a metadata block costs in WebView2. Never merged.
+name: measure-912
+on:
+  push:
+    branches: [measure/912-metadata]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [main, lazy, eager]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.kind == 'main' && 'e93aead363cf6fb68cfc90dcc20053f34e04188f' || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable branch, 2026-10-01
+        with: { toolchain: stable }
+      - run: npm ci
+      - if: matrix.kind == 'eager'
+        run: |
+          sed -i "s#^import type { Reading, Row } from '../formats/metadata-reading';#import type { Reading, Row } from '../formats/metadata-reading';\nimport * as eager from '../formats/metadata-reading';#; s#reader ??= import('../formats/metadata-reading');#reader ??= Promise.resolve(eager);#" src/ui/metadata-view.ts
+          grep -c eager src/ui/metadata-view.ts
+      - run: npx tauri build --bundles nsis
+        timeout-minutes: 38
+        env: { AGENTED_BUILD_COMMIT: "0000000" }
+      - run: |
+          mkdir out; cp src-tauri/target/release/agented.exe "out/${{ matrix.kind }}.exe"
+          echo "installer ${{ matrix.kind }} $(stat -c %s src-tauri/target/release/bundle/nsis/*-setup.exe)" | tee "out/${{ matrix.kind }}.txt"
+          echo "exe ${{ matrix.kind }} $(stat -c %s src-tauri/target/release/agented.exe)" | tee -a "out/${{ matrix.kind }}.txt"
+          ls -l dist/assets | awk '{print $5,$9}' >> "out/${{ matrix.kind }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: "exe-${{ matrix.kind }}", path: out/ }
+  measure:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with: { pattern: exe-*, path: exes, merge-multiple: true }
+      - run: cat exes/*.txt
+      - run: mkdir -p drive && cd drive && npm init -y > /dev/null && npm i playwright-core@1.57.0 && cp ../.github/measure-912/win.mjs . && node win.mjs ../exes ../shots
+        timeout-minutes: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with: { name: shots, path: shots/ }

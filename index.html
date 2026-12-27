@@ -173,9 +173,14 @@
             </div>
           </div>
           <details id="frontmatter-panel" class="frontmatter-panel hidden">
-            <summary>Metadata (YAML)</summary>
+            <summary>Metadata (YAML)<span id="metadata-note" class="metadata-note" hidden><span id="metadata-note-words"></span> <code id="metadata-note-line"></code></span></summary>
             <textarea id="frontmatter-input" spellcheck="false" placeholder="title: My document&#10;description: ..."></textarea>
+            <details id="metadata-read-as" class="metadata-read-as" hidden>
+              <summary>Read as</summary>
+              <div id="metadata-table" class="metadata-table"></div>
+            </details>
           </details>
+          <div id="metadata-status" class="metadata-status" role="status"></div>
           <main id="editor"></main>
         </div>
         <aside id="sidebar" class="hidden">

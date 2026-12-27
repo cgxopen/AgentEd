@@ -1145,6 +1145,75 @@ button.indicator-search:hover {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+/* Spike for step zero of #912, never merged. */
+.metadata-note {
+  margin-left: 12px;
+  color: var(--danger);
+}
+.metadata-note[hidden],
+.metadata-read-as[hidden] {
+  display: none;
+}
+.metadata-note code {
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+  overflow-wrap: anywhere;
+}
+.frontmatter-panel[open] > summary .metadata-note code {
+  display: block;
+  margin: 2px 0 0 14px;
+}
+.metadata-note-marked .metadata-note {
+  color: var(--text);
+}
+.metadata-note-marked .metadata-note::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.metadata-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.metadata-table {
+  max-height: 30vh;
+  overflow: auto;
+  padding: 0 40px 12px;
+  font-size: 13px;
+}
+.metadata-table table {
+  border-collapse: collapse;
+}
+.metadata-table th,
+.metadata-table td {
+  border: 1px solid var(--border);
+  padding: 3px 10px;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.metadata-table thead th {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+.metadata-table td:nth-child(2) {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.metadata-depth-1 { padding-left: 26px !important; }
+.metadata-depth-2 { padding-left: 42px !important; }
+.metadata-depth-3 { padding-left: 58px !important; }
+.metadata-depth-4 { padding-left: 74px !important; }
+
 /* On the document colour with the header above it (#351), and **with no line
  * under it** since #373 (owner decision of 2026-09-19): #351 left the line for
  * the owner to judge on the artifact, and the header and the open panel now
@@ -3738,6 +3807,9 @@ button.document-badge:active {
   #appearance-popover,
   #sidebar,
   #search-panel,
+  .metadata-note,
+  .metadata-read-as,
+  .metadata-status,
   .floating-toolbar,
   .language-popover,
   #editor button {

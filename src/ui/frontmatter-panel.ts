@@ -1,8 +1,9 @@
 import type { AppState } from '../app/state';
+import { setupMetadataView } from './metadata-view';
 
 export interface FrontmatterPanel {
   /** Sync textarea value from current state.frontmatter. */
-  refresh(): void;
+  refresh(same?: boolean): void;
   /** Show or hide the collapsible panel entirely. */
   setVisible(visible: boolean): void;
   /** Show the panel, expand it, and put focus in its field (#297). */
@@ -47,6 +48,7 @@ export function setupFrontmatterPanel(state: AppState): FrontmatterPanel {
   }
   const details = detailsEl;
   const textarea = textareaEl;
+  const view = document.getElementById('metadata-note') ? setupMetadataView(textarea) : null;
 
   textarea.addEventListener('input', () => {
     const value = textarea.value;
@@ -55,8 +57,9 @@ export function setupFrontmatterPanel(state: AppState): FrontmatterPanel {
     state.refreshModified();
   });
 
-  function refresh(): void {
+  function refresh(same = false): void {
     textarea.value = state.frontmatter ?? '';
+    view?.filled(same);
   }
 
   function setVisible(visible: boolean): void {

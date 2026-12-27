@@ -93,7 +93,7 @@ export function applyPreparedDocument(
   const started = performance.now();
   ctx.setMarkdown(prepared.display.body);
   ctx.statusbar.documentArrived(performance.now() - started);
-  ctx.frontmatterPanel.refresh();
+  ctx.frontmatterPanel.refresh(arrival === 'reload');
   ctx.frontmatterPanel.setVisible(shouldShowFrontmatterPanel(ctx.state));
   // What was just read is what is on disk: the snapshot the modified rule
   // compares against from here on (#441).
