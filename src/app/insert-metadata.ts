@@ -114,7 +114,7 @@ export function insertMetadata(
 ): void {
   if (state.frontmatter === null) {
     state.frontmatter = metadataBlockFor(state.filePath, kind);
-    panel.refresh();
+    panel.refresh('block');
     // Asked rather than set (#441). A block added is always a difference,
     // and deleting it again by hand clears the mark, since this is outside
     // undo.

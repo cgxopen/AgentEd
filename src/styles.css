@@ -1100,8 +1100,25 @@ button.indicator-search:hover {
   flex-shrink: 0;
 }
 
+/* **At most 60 percent of the height, with a scroll of its own** (#912, owner
+ * decision of 2026-12-28): a block of 40 keys left the document no room in a
+ * small window, and nothing scrolled. Lifted on paper, in the print rules. The
+ * anchoring of the engine is off because `metadata-view.ts` moves the scroll
+ * itself where a note pushes the field down, and the two would add up. */
 .frontmatter-panel[open] {
   border-bottom-color: var(--border);
+  max-height: 60%;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+/* The row stays in view while a long block scrolls under it, since the note
+ * stands on it. */
+.frontmatter-panel[open] > summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
 }
 
 .frontmatter-panel.hidden {
@@ -1143,6 +1160,119 @@ button.indicator-search:hover {
  * the seven palettes. Inset, so it takes no room and moves nothing. */
 .frontmatter-panel textarea:focus {
   box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* The note on the row Metadata (YAML) (#912): **a red mark, and its words in
+ * the colour of the text**, in every palette (owner decision of 2026-12-28).
+ * Words in `--danger` measured 4.29 and 3.25 in the two Solarized palettes.
+ * The words stand whole and wrap; only the line they quote is cut, on the row
+ * of a folded block, and it stands under them, whole, when the block is open. */
+.metadata-note {
+  margin-left: 12px;
+  color: var(--text);
+}
+
+.metadata-note[hidden],
+.metadata-read-as[hidden] {
+  display: none;
+}
+
+.metadata-note::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.metadata-note code {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.frontmatter-panel[open] > summary .metadata-note code {
+  display: block;
+  margin: 2px 0 0 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The note as a screen reader is told it, not drawn, as `.links-folder-status`
+ * is: outside the panel, so a folded block tells it too. */
+.metadata-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The table Read as: neutral, with no colour that says all is well, since
+ * AgentEd does not know whether the value read is the one meant (#912). */
+.metadata-table {
+  padding: 0 40px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.metadata-table p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.metadata-table table {
+  border-collapse: collapse;
+}
+
+.metadata-table th,
+.metadata-table td {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+
+.metadata-table thead th {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.metadata-table tbody th {
+  min-width: 14ch;
+  max-width: 32ch;
+}
+
+.metadata-table td:nth-child(2) {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.metadata-table th[data-level="1"] {
+  padding-left: 26px;
+}
+
+.metadata-table th[data-level="2"] {
+  padding-left: 42px;
+}
+
+.metadata-table th[data-level="3"] {
+  padding-left: 58px;
+}
+
+.metadata-table th[data-level="4"] {
+  padding-left: 74px;
 }
 
 /* On the document colour with the header above it (#351), and **with no line
@@ -3704,7 +3834,8 @@ button.document-badge:active {
  * - **The metadata field without its scroll bar or arrows**, which Windows and
  *   Linux printed; its height is set to its text by the code that opens the
  *   block before printing, `openForPrint`, since no rule can open a details
- *   element.
+ *   element. The ceiling of the panel is lifted, so the whole field prints, and
+ *   the note and the table Read as are not printed (#912).
  * - **A heading kept with what follows** where the engine honours it; macOS
  *   left one at the foot of a page on the step zero.
  *
@@ -3738,10 +3869,22 @@ button.document-badge:active {
   #appearance-popover,
   #sidebar,
   #search-panel,
+  .metadata-note,
+  .metadata-read-as,
+  .metadata-status,
   .floating-toolbar,
   .language-popover,
   #editor button {
     display: none !important;
+  }
+
+  #frontmatter-panel {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  #frontmatter-panel > summary {
+    position: static !important;
   }
 
   #editor {

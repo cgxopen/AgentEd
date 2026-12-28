@@ -128,6 +128,8 @@ describe('everything else stays on --surface (#351, #358)', () => {
       // Inline code, in the default palette only: the six others give
       // `--code-inline-bg` a colour of their own, and none of them moves here.
       ':root { --code-inline-bg }',
+      // The header of the table Read as (#912), as that of a table in the document.
+      '.metadata-table thead th { background }',
       // The menu panel, the metadata panel and the focused metadata field left
       // with #374, for no band at all.
       // The search toggles and buttons left with #373, for the hover overlay.
