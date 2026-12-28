@@ -23,14 +23,14 @@
     "check:fix": "biome check --write src .github src-tauri vite.config.ts vitest.setup.ts biome.json package.json tsconfig.json index.html public"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@tauri-apps/cli": "^2.12.1",
     "@types/dompurify": "^3.2.0",
     "@vitest/ui": "^5.1.2",
     "commonmark-spec": "0.31.2",
     "happy-dom": "^21.0.4",
     "typescript": "~7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.0.3"
   },
   "dependencies": {
