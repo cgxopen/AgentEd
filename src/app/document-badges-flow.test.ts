@@ -162,11 +162,11 @@ function badgesShown(_r: Rig): string[] {
     .filter((label) => label !== '');
 }
 
-/** The row Metadata (YAML), as the user sees it, or null when hidden. */
+/** The row Metadata (YAML), as the user sees it, or null when hidden; its note is hidden (#912). */
 function metadataRow(): string | null {
   const panel = document.getElementById('frontmatter-panel');
   if (!panel || panel.classList.contains('hidden')) return null;
-  return panel.querySelector('summary')?.textContent ?? null;
+  return panel.querySelector('summary')?.textContent?.trim() ?? null;
 }
 
 beforeEach(() => {

@@ -1,8 +1,13 @@
 import type { AppState } from '../app/state';
+import { type Arrival, setupMetadataView } from './metadata-view';
 
 export interface FrontmatterPanel {
-  /** Sync textarea value from current state.frontmatter. */
-  refresh(): void;
+  /**
+   * Sync textarea value from current state.frontmatter. `arrival` says what
+   * filled it, `document` when nothing is said, and decides whether the table
+   * Read as is folded (#912).
+   */
+  refresh(arrival?: Arrival): void;
   /** Show or hide the collapsible panel entirely. */
   setVisible(visible: boolean): void;
   /** Show the panel, expand it, and put focus in its field (#297). */
@@ -32,6 +37,9 @@ export function shouldShowFrontmatterPanel(state: AppState): boolean {
  *
  * Edits flow straight to state.frontmatter and mark the document
  * modified. Clearing the textarea drops the block from the document.
+ *
+ * How a reader takes the block is drawn beside it by `metadata-view.ts`
+ * (#912), which never writes to the textarea or to the state.
  */
 export function setupFrontmatterPanel(state: AppState): FrontmatterPanel {
   const detailsEl = document.getElementById('frontmatter-panel') as HTMLDetailsElement | null;
@@ -54,9 +62,12 @@ export function setupFrontmatterPanel(state: AppState): FrontmatterPanel {
     // Asked rather than set (#441): a field changed back by hand is saved.
     state.refreshModified();
   });
+  // After the listener above, so an edit is in the state before it is read.
+  const view = setupMetadataView(details, textarea, state);
 
-  function refresh(): void {
+  function refresh(arrival: Arrival = 'document'): void {
     textarea.value = state.frontmatter ?? '';
+    view.filled(arrival);
   }
 
   function setVisible(visible: boolean): void {

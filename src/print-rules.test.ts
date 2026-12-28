@@ -150,6 +150,24 @@ describe('the print rules (#725)', () => {
     expect(printValues(field, 'scrollbar-width')).toContain('none');
   });
 
+  it('the ceiling of the metadata panel is lifted, so the whole field prints (#912)', () => {
+    const panel = element('#frontmatter-panel');
+    panel.setAttribute('open', '');
+    expect(screenValues(panel, 'max-height')).toEqual(['60%']);
+    expect(printValues(panel, 'max-height')).toEqual(['none']);
+    expect(printValues(panel, 'overflow')).toEqual(['visible']);
+    expect(printValues(element('#frontmatter-panel > summary'), 'position')).toEqual(['static']);
+    panel.removeAttribute('open');
+  });
+
+  it('the note, the table Read as and what a screen reader is told are not printed (#912)', () => {
+    const drawn = ['#metadata-note', '#metadata-read-as', '#metadata-status'];
+    const printed = drawn.filter(
+      (selector) => !printValues(element(selector), 'display').includes('none'),
+    );
+    expect(printed).toEqual([]);
+  });
+
   it('a code block wraps its lines on paper', () => {
     expect(printValues(element('.ProseMirror pre'), 'white-space')).toContain('pre-wrap');
   });

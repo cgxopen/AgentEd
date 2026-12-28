@@ -28,7 +28,7 @@ AgentEd never saves on its own. If you try to close a document with unsaved chan
 
 Some Markdown files start with a structured block of fields at the top, commonly known as frontmatter. While traditionally used for blog posts, documentation, and digital gardens (titles, authors, tags), frontmatter is now critical in AI workflows — configuring agents, skill declarations, RAG indexing triggers, routing rules, status flags (`draft`, `verified`), and document scopes.
 
-AgentEd shows this block in a dedicated Metadata panel above the document, where you can inspect and edit it apart from the body. The block is edited as raw YAML text, without validation, so make sure it stays valid YAML in the format your project expects.
+AgentEd shows this block in a dedicated Metadata panel above the document, where you can inspect and edit it apart from the body. You edit the block as raw YAML text. Under it, **Read as** shows each key, the kind of value and the value as a YAML reader takes them, so you can see that `version: 1.10` is read as the number 1.1. If the block cannot be read, a note beside Metadata (YAML) names the line to look at. AgentEd never changes the block for you and never stops you from saving it. It does not check that your project has the fields it needs, and some programs read a block a little differently.
 
 To add a metadata block to a document, choose **Insert → Metadata**, then **Agent instructions** for `name` and `description` alone, the two fields that agent instruction files and skills require, or **Document** for the usual fields (title, description, author, date and tags). For a skill, `name` must be the name of the folder the file is in, and the file must be named `SKILL.md`; AgentEd checks neither.
 

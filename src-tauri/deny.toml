@@ -35,6 +35,12 @@ allow = [
   # family as MIT; it asks that its notice stay with the source, which the
   # notices file of #475 carries.
   "Zlib",
+  # ISC, reviewed and allowed by owner decision of 2026-12-28 (#912): the
+  # licence of yaml 2.9.1, the npm package that reads the metadata block for the
+  # table Read as. Permissive, approved by OSI and the FSF, of the same family
+  # as MIT; it asks that its notice stay with every copy, which the notices
+  # files carry.
+  "ISC",
   # The two below are here for the npm half and are met in no crate today:
   # Python-2.0 is the licence of argparse, BSD-2-Clause that of entities and
   # @mixmark-io/domino. They are not surplus; removing them turns the npm
